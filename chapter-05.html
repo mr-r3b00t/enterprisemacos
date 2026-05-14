@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ch 5: Microsoft Intune for macOS | Modern macOS Security</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <button class="icon-btn" onclick="toggleSidebar()" title="Toggle navigation">
+    <svg width="17" height="13" viewBox="0 0 17 13" fill="none">
+      <rect width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="5.6" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="11.2" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+    </svg>
+  </button>
+  <span class="topbar-title">Modern macOS Security</span>
+  <div class="topbar-spacer"></div>
+  <button class="theme-btn" onclick="toggleTheme()">
+    <span id="themeIcon">🌙</span>
+    <span id="themeLbl">Dark mode</span>
+  </button>
+</div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+
+  <main class="main">
+    <div class="read-progress"><div class="read-progress-fill" id="progressFill"></div></div>
+
+    <div class="content">
+
+      <div class="chapter-eyebrow">Chapter 5</div>
+      <h1>Microsoft Intune for macOS</h1>
+      <p class="chapter-intro">
+        Microsoft Intune is a cloud-based Mobile Device Management (MDM) and Mobile
+        Application Management (MAM) service that supports macOS as a first-class
+        platform. This chapter covers how Intune works with macOS — from enrollment
+        through configuration, compliance, app deployment, and Conditional Access.
+      </p>
+
+      <!-- ── What Intune Is ─────────────────────────────── -->
+      <h2>What Intune Does</h2>
+      <p>
+        Intune uses Apple's standard MDM protocol — the same protocol available to any
+        MDM vendor — delivered over HTTPS between enrolled devices and Microsoft's cloud
+        infrastructure. Once enrolled, a Mac checks in with Intune periodically
+        (approximately every 8 hours, or on-demand via the Company Portal app) to receive
+        policy updates, app deployments, and management commands.
+      </p>
+      <p>
+        Intune provides three primary capabilities for macOS:
+      </p>
+      <dl>
+        <dt>Device Configuration</dt>
+        <dd>Push settings profiles to configure OS-level settings: password policy, FileVault, Wi-Fi, VPN, certificates, software update behaviour, and hundreds of individual settings via the Settings Catalog.</dd>
+
+        <dt>Compliance</dt>
+        <dd>Define what a compliant Mac looks like (minimum OS version, FileVault required, no risky apps, etc.) and report which devices meet those requirements — feeding into Conditional Access decisions.</dd>
+
+        <dt>App Management</dt>
+        <dd>Deploy required applications automatically, make optional apps available in the Company Portal, and push scripts or remove unwanted software.</dd>
+      </dl>
+
+      <!-- ── Apple Business Manager ─────────────────────── -->
+      <h2>Apple Business Manager</h2>
+      <p>
+        <strong>Apple Business Manager (ABM)</strong> is Apple's web portal for
+        organisations to manage device purchases, app licences, and MDM server assignments.
+        ABM is a prerequisite for the most capable Intune enrollment method — Automated
+        Device Enrollment.
+      </p>
+      <p>
+        In ABM, an organisation can:
+      </p>
+      <ul>
+        <li>Link to MDM servers (such as Intune) and assign devices to them</li>
+        <li>Purchase and distribute App Store app licences in volume (Volume Purchase Program)</li>
+        <li>Manage Apple IDs for employees through Managed Apple IDs</li>
+        <li>Receive device assignments from Apple-authorised resellers — devices are automatically added to the organisation's ABM account when purchased through a participating reseller</li>
+      </ul>
+      <p>
+        Set up at: <a href="https://business.apple.com" target="_blank" rel="noopener">business.apple.com</a>.
+        Connecting ABM to Intune requires adding an MDM server token in ABM and uploading
+        an Apple MDM Push Certificate in Intune.
+      </p>
+
+      <!-- ── Enrollment Methods ─────────────────────────── -->
+      <h2>Enrollment Methods</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Requires ABM</th>
+              <th>Supervised</th>
+              <th>Profile removable</th>
+              <th>Best for</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Automated Device Enrollment (ADE)</strong></td>
+              <td>Yes</td>
+              <td>Yes</td>
+              <td>No</td>
+              <td>Corporate-owned Macs — zero-touch deployment</td>
+            </tr>
+            <tr>
+              <td><strong>User-Initiated Enrollment</strong></td>
+              <td>No</td>
+              <td>No</td>
+              <td>Yes</td>
+              <td>BYOD — employees enroll personal devices</td>
+            </tr>
+            <tr>
+              <td><strong>Apple Configurator 2</strong></td>
+              <td>No (but can add to ABM)</td>
+              <td>Yes (when adding to ABM)</td>
+              <td>Depends</td>
+              <td>Corporate devices purchased outside ABM reseller channels</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Automated Device Enrollment (ADE)</h3>
+      <p>
+        ADE (formerly the Device Enrollment Program, or DEP) is the recommended enrollment
+        method for corporate-owned Macs. When a Mac is assigned to your Intune MDM server
+        in ABM, it is enrolled automatically the first time it boots and connects to the
+        internet — no IT interaction or manual configuration is required. This is the
+        foundation of <em>zero-touch deployment</em>, covered in Chapter 7.
+      </p>
+      <p>
+        Key properties of ADE-enrolled Macs:
+      </p>
+      <ul>
+        <li><strong>Supervised</strong> — enables the full range of MDM management capabilities</li>
+        <li><strong>Non-removable MDM profile</strong> — users cannot unenroll the device from management</li>
+        <li><strong>Awaiting Configuration</strong> — setup assistant steps can be pre-skipped (e.g. Apple ID setup, Terms and Conditions) for a streamlined onboarding experience</li>
+        <li><strong>Enrollment customisation</strong> — a custom screen can be shown during setup, including instructions for the user</li>
+      </ul>
+
+      <!-- ── Configuration Profiles ─────────────────────── -->
+      <h2>Configuration Profiles and the Settings Catalog</h2>
+      <p>
+        Configuration profiles are the primary mechanism for pushing settings to managed
+        Macs. They are XML documents (with a <code>.mobileconfig</code> extension) containing
+        one or more payloads, each of which configures a specific area of macOS.
+      </p>
+      <p>
+        In Intune, there are two ways to create configuration profiles for macOS:
+      </p>
+      <dl>
+        <dt>Settings Catalog</dt>
+        <dd>The modern approach. A searchable catalogue of thousands of individual macOS
+        settings, directly mapped to MDM payloads. Browse or search for a setting by name
+        (e.g. "FileVault", "screen lock", "restrict USB"), add it to a profile, and push
+        it to devices or groups. This is the recommended method for new configurations.</dd>
+
+        <dt>Templates</dt>
+        <dd>Pre-built profile templates for common scenarios: Wi-Fi, VPN, certificates,
+        email, SCEP certificates, Endpoint Protection, and more. Simpler for specific
+        use cases but less flexible than the Settings Catalog.</dd>
+      </dl>
+
+      <h3>Key Configuration Profile Types</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Profile type</th><th>What it controls</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Password</strong></td>
+              <td>Minimum length, complexity, maximum age, lockout policy</td>
+            </tr>
+            <tr>
+              <td><strong>FileVault</strong></td>
+              <td>Enable FileVault, defer until login, escrow key to Intune</td>
+            </tr>
+            <tr>
+              <td><strong>Software Update</strong></td>
+              <td>Enforce minimum OS version, configure update deferral periods</td>
+            </tr>
+            <tr>
+              <td><strong>Privacy Preferences (PPPC)</strong></td>
+              <td>Pre-approve TCC permissions for specified apps (e.g. Full Disk Access for Defender)</td>
+            </tr>
+            <tr>
+              <td><strong>System Extension</strong></td>
+              <td>Allow specific system extensions to load without user approval</td>
+            </tr>
+            <tr>
+              <td><strong>Wi-Fi</strong></td>
+              <td>Configure corporate SSID, authentication type (WPA2, 802.1X), certificates</td>
+            </tr>
+            <tr>
+              <td><strong>VPN</strong></td>
+              <td>Push VPN configuration including per-app VPN settings</td>
+            </tr>
+            <tr>
+              <td><strong>Certificates (SCEP / PKCS)</strong></td>
+              <td>Issue device or user certificates from your PKI for Wi-Fi, VPN or S/MIME</td>
+            </tr>
+            <tr>
+              <td><strong>Endpoint Protection</strong></td>
+              <td>macOS Firewall, Gatekeeper policy, screen lock settings</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout info">
+        <div class="callout-icon">ℹ️</div>
+        <div class="callout-body">
+          <div class="callout-title">Assignment: groups, filters, and scope tags</div>
+          <p>Profiles are assigned to Azure AD / Entra ID groups — either user groups or
+          device groups. <strong>Filters</strong> let you refine assignments based on device
+          properties (e.g. apply a profile only to devices running macOS 15 or later, or
+          only to devices in the marketing department). Use filters instead of maintaining
+          large numbers of granular groups where possible.</p>
+        </div>
+      </div>
+
+      <!-- ── Compliance ─────────────────────────────────── -->
+      <h2>Compliance Policies</h2>
+      <p>
+        A compliance policy defines what a <em>healthy</em> Mac looks like. Intune
+        evaluates each device against the policy and marks it as <strong>Compliant</strong>
+        or <strong>Not Compliant</strong>. This status is reported to Azure AD (Entra ID)
+        and can be consumed by Conditional Access policies to block or restrict access
+        to corporate resources.
+      </p>
+
+      <h3>Typical macOS Compliance Requirements</h3>
+      <ul>
+        <li>Minimum and maximum macOS version</li>
+        <li>FileVault must be enabled</li>
+        <li>Password required, with minimum length and complexity</li>
+        <li>Maximum minutes until screen lock</li>
+        <li>Device must not be jailbroken / SIP must be enabled</li>
+        <li>Microsoft Defender for Endpoint risk level must be below a threshold (requires MDE integration)</li>
+        <li>Device must be active (checked in within a defined period)</li>
+      </ul>
+
+      <h3>Non-Compliance Actions</h3>
+      <p>
+        When a device is non-compliant, Intune can be configured to:
+      </p>
+      <ul>
+        <li>Send a notification email to the user (immediately, or after a grace period)</li>
+        <li>Mark the device non-compliant (feeding into Conditional Access) after a configurable grace period</li>
+        <li>Retire the device (remove management) after an extended period of non-compliance</li>
+      </ul>
+
+      <!-- ── Conditional Access ─────────────────────────── -->
+      <h2>Conditional Access</h2>
+      <p>
+        <strong>Conditional Access</strong> is an Azure AD / Entra ID feature that uses
+        Intune compliance status — along with user identity, location, device platform,
+        and other signals — to make access decisions in real time. It is the enforcement
+        mechanism that makes compliance policies meaningful.
+      </p>
+      <p>
+        A typical Conditional Access policy for macOS might state:
+      </p>
+      <ul>
+        <li>If the user is accessing Exchange Online, SharePoint, or Teams…</li>
+        <li>…from a macOS device…</li>
+        <li>…that device must be marked Compliant in Intune…</li>
+        <li>…otherwise, block access (or limit access to read-only browser-based access)</li>
+      </ul>
+      <p>
+        This creates a closed loop: a Mac that doesn't meet the organisation's security
+        requirements simply cannot access corporate resources until it does. Users are
+        motivated to maintain compliance, and the organisation has a reliable signal of
+        device health at every access attempt.
+      </p>
+
+      <!-- ── App Management ─────────────────────────────── -->
+      <h2>Application Management</h2>
+      <p>
+        Intune can deploy applications to managed Macs in several ways:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>App type</th><th>How it works</th><th>User interaction</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Required app</strong></td>
+              <td>Pushed automatically to targeted devices without user action</td>
+              <td>App installs silently in the background</td>
+            </tr>
+            <tr>
+              <td><strong>Available app (Company Portal)</strong></td>
+              <td>Appears in the Company Portal app for the user to install optionally</td>
+              <td>User chooses to install from a curated library</td>
+            </tr>
+            <tr>
+              <td><strong>Shell scripts</strong></td>
+              <td>Run shell scripts as root or as the logged-in user on managed Macs</td>
+              <td>Silent background execution</td>
+            </tr>
+            <tr>
+              <td><strong>macOS LOB app</strong></td>
+              <td>Custom .pkg or .dmg files hosted in Intune</td>
+              <td>Can be required or available</td>
+            </tr>
+            <tr>
+              <td><strong>Microsoft 365 Apps</strong></td>
+              <td>Word, Excel, PowerPoint, Outlook, Teams — deployed as a package</td>
+              <td>Silent installation; updates managed by MAU</td>
+            </tr>
+            <tr>
+              <td><strong>Volume-purchased (VPP) apps</strong></td>
+              <td>App Store apps licensed through ABM volume purchasing</td>
+              <td>Assigned to device or user; no Apple ID required on the device</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ── FileVault Key Escrow ───────────────────────── -->
+      <h2>FileVault Key Escrow</h2>
+      <p>
+        Intune can manage FileVault across an entire fleet without IT ever seeing the
+        recovery key before it is needed. The flow works as follows:
+      </p>
+      <ol class="steps">
+        <li>Intune pushes a FileVault configuration profile that enables deferred encryption</li>
+        <li>At the user's next login, macOS enables FileVault and generates a personal recovery key</li>
+        <li>The recovery key is automatically escrowed (encrypted and uploaded) to Intune</li>
+        <li>The user is not required to record or store the key themselves</li>
+        <li>If the key is ever needed, an IT administrator can retrieve it from the Intune portal (Devices → the specific device → Recovery Keys)</li>
+        <li>After retrieval, Intune can automatically rotate the recovery key and escrow the new one</li>
+      </ol>
+
+      <div class="callout tip">
+        <div class="callout-icon">💡</div>
+        <div class="callout-body">
+          <div class="callout-title">Rotate keys after retrieval</div>
+          <p>Once a recovery key is retrieved from Intune — even for a legitimate recovery
+          purpose — it should be rotated. A key that has been seen by a human is no longer
+          as secure as one that remains solely in the escrow system. Configure automatic
+          key rotation in the FileVault profile, or trigger a manual rotation after each
+          use.</p>
+        </div>
+      </div>
+
+      <!-- ── Remote Actions ─────────────────────────────── -->
+      <h2>Remote Actions</h2>
+      <p>
+        From the Intune portal or the Intune Company Portal app, administrators can
+        trigger remote actions on managed Macs:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Action</th><th>Effect</th><th>Requires supervision</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Sync</strong></td>
+              <td>Forces an immediate check-in with Intune to receive pending policies</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td><strong>Restart</strong></td>
+              <td>Restarts the device remotely</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td><strong>Remote Lock</strong></td>
+              <td>Locks the screen immediately</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td><strong>Collect Diagnostics</strong></td>
+              <td>Collects a diagnostic log bundle from the device</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td><strong>Rotate FileVault Key</strong></td>
+              <td>Issues a new personal recovery key and escrows it to Intune</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td><strong>Wipe</strong></td>
+              <td>Erases the device and removes all data. Applies Activation Lock bypass if ABM-managed.</td>
+              <td>No (ADE recommended for reliable wipe)</td>
+            </tr>
+            <tr>
+              <td><strong>Retire</strong></td>
+              <td>Removes the MDM profile and managed data/apps, but does not erase the device</td>
+              <td>No</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ── Summary ────────────────────────────────────── -->
+      <h2>Summary</h2>
+      <p>
+        Intune provides the management plane for macOS in Microsoft-centric environments.
+        Used well, it delivers consistent security configuration across a fleet of Macs,
+        automates compliance monitoring, integrates with identity-based access control,
+        and simplifies device provisioning from zero to productive in a single working day.
+      </p>
+      <p>
+        The next chapter covers the security layer that runs on top of Intune's management
+        framework: Microsoft Defender for Endpoint — the antivirus, EDR, and threat
+        intelligence platform for managed Macs.
+      </p>
+
+      <div id="chapterNav"></div>
+    </div><!-- /content -->
+  </main>
+</div>
+
+<script src="nav.js"></script>
+</body>
+</html>

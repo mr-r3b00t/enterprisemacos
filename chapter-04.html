@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ch 4: BYOD Security | Modern macOS Security</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <button class="icon-btn" onclick="toggleSidebar()" title="Toggle navigation">
+    <svg width="17" height="13" viewBox="0 0 17 13" fill="none">
+      <rect width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="5.6" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="11.2" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+    </svg>
+  </button>
+  <span class="topbar-title">Modern macOS Security</span>
+  <div class="topbar-spacer"></div>
+  <button class="theme-btn" onclick="toggleTheme()">
+    <span id="themeIcon">🌙</span>
+    <span id="themeLbl">Dark mode</span>
+  </button>
+</div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+
+  <main class="main">
+    <div class="read-progress"><div class="read-progress-fill" id="progressFill"></div></div>
+
+    <div class="content">
+
+      <div class="chapter-eyebrow">Chapter 4</div>
+      <h1>BYOD Security</h1>
+      <p class="chapter-intro">
+        Bring Your Own Device (BYOD) is the arrangement where employees use personally
+        owned Macs to access company systems, email, and data. It is a model that suits
+        many organisations — but it introduces tensions between the employee's privacy
+        expectations and the organisation's security requirements. This chapter examines
+        BYOD from both sides of that equation.
+      </p>
+
+      <!-- ── What is BYOD ──────────────────────────────── -->
+      <h2>What BYOD Means in Practice</h2>
+      <p>
+        In a BYOD arrangement, you own the hardware. You bought it, you pay the repairs,
+        and you control how it is set up. Your employer gets the benefit of not purchasing
+        and supporting the device. In return, your employer gains access to that device
+        for work purposes — which typically means some form of management, policy
+        enforcement, or security monitoring.
+      </p>
+      <p>
+        The scope of that management varies widely between organisations. Some require
+        only a certificate to access email. Others require full Mobile Device Management
+        (MDM) enrollment, compliance policies, security software, and regular reporting.
+        Before enrolling a personal device, understand exactly what your employer is
+        asking to install and what it can do.
+      </p>
+
+      <div class="callout info">
+        <div class="callout-icon">ℹ️</div>
+        <div class="callout-body">
+          <div class="callout-title">BYOD is a choice — know your alternative</div>
+          <p>In most BYOD programmes, participation is voluntary. If you prefer not to
+          install management software on your personal Mac, ask whether the organisation
+          can provide a corporate device instead. Many organisations prefer corporate
+          devices for exactly the reasons this chapter discusses — and employees who
+          separate work and personal hardware entirely avoid the privacy tensions entirely.</p>
+        </div>
+      </div>
+
+      <!-- ── The MDM Enrollment Process ────────────────── -->
+      <h2>MDM Enrollment on a Personal Device</h2>
+      <p>
+        When an organisation uses Microsoft Intune (or another MDM), enrolling a
+        personal Mac follows a <strong>user-initiated enrollment</strong> process —
+        distinct from the automated enrollment used for corporate-owned devices.
+      </p>
+
+      <h3>The User-Initiated Enrollment Flow</h3>
+      <ol class="steps">
+        <li>Download and install the <strong>Company Portal</strong> app from the Mac App Store</li>
+        <li>Sign in with your work account (Azure AD / Entra ID credentials)</li>
+        <li>Follow the prompts to enroll the device — macOS will ask you to approve the MDM profile installation</li>
+        <li>macOS presents a clear dialog explaining that the profile allows the organisation to manage certain device settings</li>
+        <li>Compliance checks run — the Company Portal reports whether the device meets the organisation's requirements</li>
+        <li>Once compliant, you gain access to corporate resources (email, VPN, apps)</li>
+      </ol>
+
+      <h3>The MDM Profile</h3>
+      <p>
+        The MDM profile that installs on your Mac is a system-level configuration file
+        (a <code>.mobileconfig</code> file) that grants the organisation's MDM server
+        the ability to send management commands and configuration to your device. On a
+        BYOD device enrolled via user-initiated enrollment, this profile is
+        <strong>removable by the user</strong> — you can go to
+        System Settings → Privacy &amp; Security → Profiles and delete it at any time.
+        Doing so will also unenroll you from management, and will likely remove access
+        to corporate resources.
+      </p>
+
+      <div class="callout warning">
+        <div class="callout-icon">⚠️</div>
+        <div class="callout-body">
+          <div class="callout-title">User-enrolled vs supervised — a key distinction</div>
+          <p>BYOD devices enrolled via user-initiated enrollment are <strong>not supervised</strong>.
+          Corporate-owned devices enrolled via Apple Automated Device Enrollment (ADE) are
+          supervised. Supervised devices have a non-removable MDM profile and allow a much
+          wider range of management actions. If your employer insists on supervision for your
+          personal device, ask why — supervision is more appropriate for corporate hardware.</p>
+        </div>
+      </div>
+
+      <!-- ── What IT Can See ────────────────────────────── -->
+      <h2>What Your Organisation Can and Cannot See</h2>
+      <p>
+        This is the question most employees have when considering BYOD enrollment. The
+        answer depends on the specific MDM and how it is configured, but the Apple MDM
+        protocol defines clear limits on what data an MDM server can query.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>What IT <strong>CAN</strong> see or do</th>
+              <th>What IT <strong>CANNOT</strong> see</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Device name, model, serial number, and hardware identifiers (UDID)</td>
+              <td>Your personal files, photos, or documents</td>
+            </tr>
+            <tr>
+              <td>macOS version and patch level</td>
+              <td>Your personal email, messages, or browser history</td>
+            </tr>
+            <tr>
+              <td>Storage capacity (total and free — not contents)</td>
+              <td>Your keychain passwords or credentials</td>
+            </tr>
+            <tr>
+              <td>Installed apps (list of app names/bundle IDs — not data inside them)</td>
+              <td>Content of personal applications</td>
+            </tr>
+            <tr>
+              <td>Whether FileVault is enabled</td>
+              <td>Your camera or microphone (without macOS TCC permission, which you control)</td>
+            </tr>
+            <tr>
+              <td>Whether a screen lock password is set</td>
+              <td>Your location (MDM does not have GPS access on macOS)</td>
+            </tr>
+            <tr>
+              <td>Device compliance status</td>
+              <td>Your personal calendar, contacts, or photos (without TCC permission)</td>
+            </tr>
+            <tr>
+              <td>Certificates installed by the MDM</td>
+              <td>Anything not explicitly listed in the MDM query set</td>
+            </tr>
+            <tr>
+              <td>Remote wipe (erases the entire device, not just work data)</td>
+              <td>Selectively wipe only personal data (only managed data/apps can be removed)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout danger">
+        <div class="callout-icon">🚨</div>
+        <div class="callout-body">
+          <div class="callout-title">Remote wipe applies to the whole device</div>
+          <p>On macOS, unlike on iOS with User Enrollment, an MDM remote wipe erases the
+          entire device — not just work-related data. If your employer remotely wipes your
+          enrolled personal Mac (for example, if you leave the company and are considered
+          a security risk), all your personal data is lost. Always maintain a current,
+          independent backup of your personal data before enrolling in BYOD management.</p>
+        </div>
+      </div>
+
+      <!-- ── What the MDM Can Control ──────────────────── -->
+      <h2>What the MDM Can Control</h2>
+      <p>
+        Beyond visibility, an MDM can push configuration and restrictions to your device.
+        For a BYOD (user-enrolled, non-supervised) Mac, the MDM's ability to restrict
+        the device is considerably more limited than for a corporate supervised device.
+        Typical BYOD policies may:
+      </p>
+      <ul>
+        <li>Require a minimum password length and complexity</li>
+        <li>Require FileVault to be enabled</li>
+        <li>Require a minimum macOS version</li>
+        <li>Install a root certificate authority (so the company can inspect corporate network traffic)</li>
+        <li>Configure Wi-Fi settings for the corporate network</li>
+        <li>Configure VPN settings for corporate access</li>
+        <li>Deploy work email account settings</li>
+        <li>Install managed applications (apps pushed by IT into your Launchpad)</li>
+      </ul>
+
+      <div class="callout warning">
+        <div class="callout-icon">⚠️</div>
+        <div class="callout-body">
+          <div class="callout-title">Root certificate authorities deserve scrutiny</div>
+          <p>If your organisation's MDM installs a custom root Certificate Authority (CA)
+          on your personal Mac, this allows them to perform TLS inspection — meaning they
+          can decrypt and inspect HTTPS traffic on corporate networks or when connected
+          to the corporate VPN. This is commonly done to enforce content filtering or
+          prevent data exfiltration, but it also means that corporate network traffic —
+          including potentially personal browsing done over that network — is visible to
+          IT. Understand whether this is in your organisation's MDM deployment before
+          enrolling, and avoid conducting personal financial or sensitive transactions
+          on corporate-monitored network connections.</p>
+        </div>
+      </div>
+
+      <!-- ── Separating Personal and Work Data ─────────── -->
+      <h2>Separating Personal and Work Data</h2>
+      <p>
+        Unlike iOS (which supports User Enrollment with a hardware-level work/personal
+        data partition), macOS does not have native container-based separation of personal
+        and work data at the operating system level. On a BYOD Mac, personal and work
+        data exist in the same user account, the same file system, and the same applications.
+        Separation must be achieved through good habits and thoughtful application choices.
+      </p>
+
+      <h3>Practical Separation Strategies</h3>
+      <ul>
+        <li><strong>Use separate browser profiles</strong> — Chrome, Firefox, and Edge all support distinct browser profiles with separate cookies, saved passwords, and history. Use one for work, one for personal</li>
+        <li><strong>Use separate user accounts</strong> — a dedicated macOS user account for work use is the closest macOS equivalent to data containerisation. Fast User Switching makes this practical. Work data stays in the work account, personal data stays in the personal account</li>
+        <li><strong>Keep work files in managed locations</strong> — store work files in the organisationally managed OneDrive or SharePoint, not in your personal iCloud Drive</li>
+        <li><strong>Use work apps for work</strong> — use Outlook (or the corporate email client) for work email, not your personal Apple Mail account. This allows IT to manage and, if needed, wipe work data without touching personal data</li>
+        <li><strong>Avoid mixing credentials</strong> — do not save work credentials in your personal password manager and vice versa</li>
+      </ul>
+
+      <!-- ── BYOD Policy Essentials ─────────────────────── -->
+      <h2>What a Good BYOD Policy Covers</h2>
+      <p>
+        If you are an IT administrator or security professional defining a BYOD policy,
+        the policy should be clear, proportionate, and explicitly documented before
+        employees are asked to enroll. A good policy addresses:
+      </p>
+
+      <dl>
+        <dt>Scope of management</dt>
+        <dd>Exactly what the MDM will and will not access or control. Be explicit. Publish this to employees.</dd>
+
+        <dt>Minimum security requirements</dt>
+        <dd>FileVault, screen lock, minimum macOS version, no jailbreaking/SIP disabled.</dd>
+
+        <dt>Supported device types</dt>
+        <dd>Which macOS versions are supported; whether M-series and Intel are both covered.</dd>
+
+        <dt>Data handling on departure</dt>
+        <dd>What happens when an employee leaves: which data is removed, whether a wipe is possible, and how the employee is notified.</dd>
+
+        <dt>Reimbursement or stipend</dt>
+        <dd>Whether the organisation contributes to the cost of the device or connectivity, given that the employee's personal hardware is being used for business purposes.</dd>
+
+        <dt>Acceptable use</dt>
+        <dd>Whether the organisation has any policies about personal use of the device while it is enrolled (e.g. restrictions on software installation that would conflict with compliance).</dd>
+
+        <dt>Incident response obligations</dt>
+        <dd>What the employee must do if the device is lost, stolen, or believed to be compromised — and what the organisation may do in response.</dd>
+      </dl>
+
+      <!-- ── Leaving a Company ───────────────────────────── -->
+      <h2>Leaving a Company with a BYOD Device</h2>
+      <p>
+        When your employment ends, the organisation will unenroll your personal Mac from
+        its MDM. This typically removes:
+      </p>
+      <ul>
+        <li>All MDM-installed configuration profiles (Wi-Fi, VPN, email account settings)</li>
+        <li>Certificates issued by the organisation</li>
+        <li>Managed applications that were pushed by IT</li>
+        <li>Corporate email accounts and associated locally cached data</li>
+      </ul>
+      <p>
+        Before your last day, take stock of what work data you have on your personal Mac
+        and what happens to it. Ensure you have returned any confidential information to
+        corporate systems, and that you are not retaining data you are not entitled to keep.
+        From the organisation's side, a formal offboarding process should trigger MDM
+        unenrollment and revocation of any certificates or credentials issued to the device.
+      </p>
+
+      <div class="callout tip">
+        <div class="callout-icon">💡</div>
+        <div class="callout-body">
+          <div class="callout-title">Keep personal backups separate from work data</div>
+          <p>If you use Time Machine, consider what is in those backups — including any
+          confidential work documents that ended up on your Mac. Before a transition, review
+          what corporate data has accumulated locally. Your legal obligation to delete
+          confidential data may extend to backup copies.</p>
+        </div>
+      </div>
+
+      <!-- ── Risk Summary ───────────────────────────────── -->
+      <h2>Weighing the Trade-offs</h2>
+      <p>
+        BYOD is a compromise. From the employee's perspective, the risks are:
+      </p>
+      <ul>
+        <li>Reduced privacy — the organisation gains some visibility into the device</li>
+        <li>Loss of control — the organisation can push configuration and may wipe the device</li>
+        <li>Personal data loss — in a remote wipe scenario, personal data may be erased</li>
+        <li>Policy obligations — the device must meet security requirements that may constrain personal use</li>
+      </ul>
+      <p>
+        From the organisation's perspective, the risks are:
+      </p>
+      <ul>
+        <li>Reduced security control — the device is not fully managed or supervised</li>
+        <li>Inconsistent security posture — employee-managed devices are more variable than corporate-managed hardware</li>
+        <li>Data leakage — work data on personal devices may be retained after departure</li>
+        <li>Incident response limitations — response options on a personal device are more constrained</li>
+      </ul>
+      <p>
+        The next two chapters cover the tooling that organisations use to manage Macs at
+        enterprise scale: Microsoft Intune and Microsoft Defender for Endpoint.
+      </p>
+
+      <div id="chapterNav"></div>
+    </div><!-- /content -->
+  </main>
+</div>
+
+<script src="nav.js"></script>
+</body>
+</html>

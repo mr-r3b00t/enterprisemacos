@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ch 7: The Device Lifecycle | Modern macOS Security</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <button class="icon-btn" onclick="toggleSidebar()" title="Toggle navigation">
+    <svg width="17" height="13" viewBox="0 0 17 13" fill="none">
+      <rect width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="5.6" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="11.2" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+    </svg>
+  </button>
+  <span class="topbar-title">Modern macOS Security</span>
+  <div class="topbar-spacer"></div>
+  <button class="theme-btn" onclick="toggleTheme()">
+    <span id="themeIcon">🌙</span>
+    <span id="themeLbl">Dark mode</span>
+  </button>
+</div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+
+  <main class="main">
+    <div class="read-progress"><div class="read-progress-fill" id="progressFill"></div></div>
+
+    <div class="content">
+
+      <div class="chapter-eyebrow">Chapter 7</div>
+      <h1>The Device Lifecycle</h1>
+      <p class="chapter-intro">
+        Security is not a state you achieve once — it is maintained across the entire
+        lifespan of every device. This chapter traces a managed Mac from procurement
+        through to retirement: how it is purchased, provisioned, maintained, monitored,
+        and eventually wiped and recycled. Each phase has distinct security considerations.
+      </p>
+
+      <!-- ── Overview ───────────────────────────────────── -->
+      <h2>Lifecycle Overview</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Phase</th><th>Key activities</th><th>Primary tool</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Procurement</strong></td>
+              <td>Purchase, ABM assignment, ABM→MDM linking</td>
+              <td>Apple Business Manager, Reseller</td>
+            </tr>
+            <tr>
+              <td><strong>2. Provisioning</strong></td>
+              <td>Zero-touch enrollment, ADE, profile deployment, app installation</td>
+              <td>Intune, ADE</td>
+            </tr>
+            <tr>
+              <td><strong>3. Day 1</strong></td>
+              <td>User onboarding, account setup, security software activation</td>
+              <td>Intune Company Portal, MDE</td>
+            </tr>
+            <tr>
+              <td><strong>4. Ongoing Operations</strong></td>
+              <td>Patch management, compliance monitoring, app updates</td>
+              <td>Intune, MDE, Software Update</td>
+            </tr>
+            <tr>
+              <td><strong>5. Incident Response</strong></td>
+              <td>Alert triage, isolation, investigation, remediation</td>
+              <td>MDE, Intune, Unified Logs</td>
+            </tr>
+            <tr>
+              <td><strong>6. Offboarding</strong></td>
+              <td>Data backup, wipe, MDM unenrollment, ABM de-assignment</td>
+              <td>Intune, ABM</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ── Phase 1: Procurement ───────────────────────── -->
+      <h2>Phase 1: Procurement</h2>
+      <p>
+        The device lifecycle begins before anyone touches the hardware. Getting procurement
+        right means a Mac arrives already linked to your organisation's management
+        infrastructure — no manual setup, no imaging, no physical IT intervention required.
+      </p>
+
+      <h3>Buying Through an ABM-Authorised Reseller</h3>
+      <p>
+        When you purchase Macs from Apple directly or from an Apple-authorised reseller
+        (such as CDW, Insight, SHI, or a regional Apple partner), you can have devices
+        automatically added to your Apple Business Manager account using your organisation's
+        ABM customer number. The reseller provides the devices to Apple's servers, which
+        link the device serial numbers to your ABM account before the box is even shipped.
+      </p>
+      <p>
+        From there, you assign those devices to your Intune MDM server in the ABM portal.
+        The device is now configured to contact your MDM on first boot, regardless of
+        who opens the box.
+      </p>
+
+      <h3>Existing Devices</h3>
+      <p>
+        Macs already in use that were not purchased through an ABM channel can be added
+        to ABM using Apple Configurator 2. This requires physically connecting the Mac
+        to another Mac running Configurator 2, which then adds it to ABM as an
+        Automated Device Enrollment device. This enables supervised management retrospectively,
+        though it does require the device to be erased as part of the process.
+      </p>
+
+      <div class="callout tip">
+        <div class="callout-icon">💡</div>
+        <div class="callout-body">
+          <div class="callout-title">Standardise hardware specifications</div>
+          <p>Procurement is also the right time to standardise on specific Mac models and
+          configurations. A fleet with consistent hardware is significantly easier to manage,
+          support, and write configuration profiles for than a diverse mix of models and ages.
+          Define a standard Mac specification (e.g. MacBook Air M3, 16 GB RAM, 512 GB SSD)
+          and refresh on a 3–4 year cycle.</p>
+        </div>
+      </div>
+
+      <!-- ── Phase 2: Provisioning ──────────────────────── -->
+      <h2>Phase 2: Zero-Touch Provisioning</h2>
+      <p>
+        Zero-touch provisioning is the capability to deliver a fully configured, managed,
+        security-ready Mac to a user without IT ever physically touching the device. The
+        user opens the box, powers on the Mac, connects to Wi-Fi, and walks through a
+        streamlined setup assistant — and within 30–60 minutes has a fully configured
+        machine with corporate apps, security software, and policy enforcement in place.
+      </p>
+
+      <h3>How Zero-Touch Works</h3>
+      <ol class="steps">
+        <li>Mac boots for the first time; contacts Apple's activation servers</li>
+        <li>Apple servers recognise the serial number is ABM-assigned to your MDM; return the MDM enrollment URL</li>
+        <li>Mac contacts your Intune MDM server; begins automated enrollment</li>
+        <li>Intune pushes the <strong>Enrollment Status Page</strong> configuration (if configured) — the user sees a "Setting up your device" screen while policies are applied</li>
+        <li>Configuration profiles are applied: password policy, FileVault, Wi-Fi, VPN, certificates, PPPC</li>
+        <li>Required apps install automatically: Microsoft 365, Company Portal, Microsoft Defender</li>
+        <li>MDE onboarding script runs; the device appears in the Defender portal</li>
+        <li>Setup assistant completes; the user reaches the desktop with a managed, compliant Mac</li>
+      </ol>
+
+      <h3>Enrollment Status Page</h3>
+      <p>
+        The Enrollment Status Page (ESP) — configurable in Intune — shows a progress
+        screen during setup while policies and apps are applying. This prevents users
+        from using the Mac before it is fully configured, avoiding a window where the
+        device is enrolled but not yet security-hardened.
+      </p>
+
+      <!-- ── Phase 3: Day 1 ─────────────────────────────── -->
+      <h2>Phase 3: Day 1 and User Onboarding</h2>
+      <p>
+        A well-executed zero-touch deployment means the user's Day 1 experience is focused
+        on their work — not on fighting with IT setup steps. Key considerations:
+      </p>
+      <ul>
+        <li><strong>Communicate what to expect</strong> — send users a pre-onboarding email explaining the ADE setup process, so they are not alarmed when the Mac configures itself</li>
+        <li><strong>Local account vs. Entra ID identity</strong> — configure Intune to create a local account automatically, or walk users through creating their own, tied to their work identity</li>
+        <li><strong>Company Portal</strong> — show users the Company Portal app and explain it is where they can install optional corporate apps and check their compliance status</li>
+        <li><strong>MDE status</strong> — verify that MDE shows as healthy in the Defender portal for the new device before considering onboarding complete</li>
+      </ul>
+
+      <!-- ── Phase 4: Ongoing Operations ───────────────── -->
+      <h2>Phase 4: Ongoing Operations</h2>
+
+      <h3>Patch Management</h3>
+      <p>
+        Patching is the single most impactful ongoing security activity for a Mac fleet.
+        Define and document a patch management policy with specific timelines:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Update type</th><th>Recommended deployment timeline</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Rapid Security Response (active exploit)</td>
+              <td>Within 24–48 hours</td>
+            </tr>
+            <tr>
+              <td>macOS security update (no RSR)</td>
+              <td>Within 7 days</td>
+            </tr>
+            <tr>
+              <td>macOS minor version update (e.g. 15.3 → 15.4)</td>
+              <td>Within 14–21 days</td>
+            </tr>
+            <tr>
+              <td>macOS major version update (e.g. Sonoma → Sequoia)</td>
+              <td>Within 90 days of release (after testing)</td>
+            </tr>
+            <tr>
+              <td>Microsoft 365 apps (MAU-managed)</td>
+              <td>Weekly or bi-weekly; auto-update where possible</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Intune's <strong>Software Update policy</strong> can enforce a minimum macOS
+        version — devices running below that version are flagged as non-compliant,
+        triggering Conditional Access blocks as a forcing function for user compliance.
+      </p>
+
+      <h3>Compliance Monitoring</h3>
+      <p>
+        Review your Intune compliance dashboard at least weekly:
+      </p>
+      <ul>
+        <li>Which devices are non-compliant, and for which policy?</li>
+        <li>Which devices have not checked in recently?</li>
+        <li>Are there devices on below-minimum OS versions?</li>
+        <li>Are there devices with FileVault not enabled?</li>
+      </ul>
+      <p>
+        Intune's built-in reports and the Microsoft Intune integration with Microsoft
+        Entra provide visibility into fleet compliance posture. Set up automated alerts
+        for significant compliance degradations.
+      </p>
+
+      <h3>MDE Health Monitoring</h3>
+      <p>
+        In the Microsoft 365 Defender portal, monitor the device inventory for:
+      </p>
+      <ul>
+        <li>Devices where the sensor is inactive or reporting issues</li>
+        <li>Devices with stale antivirus definitions</li>
+        <li>Devices with real-time protection disabled</li>
+        <li>Devices with open alerts or active threats</li>
+        <li>High-risk devices based on TVM vulnerability scoring</li>
+      </ul>
+
+      <!-- ── Phase 5: Incident Response ────────────────── -->
+      <h2>Phase 5: Incident Response</h2>
+      <p>
+        When MDE raises an alert or you receive a report of suspicious activity on a
+        managed Mac, follow a structured response process.
+      </p>
+
+      <h3>Initial Triage</h3>
+      <ol class="steps">
+        <li>Acknowledge the alert in the Microsoft 365 Defender portal and assign it to an analyst</li>
+        <li>Assess severity — is this an active threat (malware executing, data exfiltration) or a historical detection of something already remediated?</li>
+        <li>Check the device's MDE health — is the sensor reporting normally? Are AV definitions current?</li>
+        <li>Review the alert's process tree — what spawned the suspicious process? What did it do?</li>
+      </ol>
+
+      <h3>Containment</h3>
+      <p>
+        If the threat is assessed as active and significant:
+      </p>
+      <ul>
+        <li><strong>Isolate the device</strong> via the Defender portal — cuts all network access except to the Defender service, preventing lateral movement or data exfiltration while you investigate</li>
+        <li><strong>Notify the user</strong> — they will find their network has stopped working; explain why and what to do next</li>
+        <li><strong>Preserve evidence</strong> — collect the investigation package before any remediation that might overwrite it</li>
+      </ul>
+
+      <h3>Investigation</h3>
+      <p>Use available tools to understand the full scope:</p>
+      <ul>
+        <li>MDE device timeline — full chronological event record</li>
+        <li>MDE Live Response — execute commands on the isolated Mac remotely</li>
+        <li>macOS Unified Log — query locally or via collected log archives (see Chapter 8)</li>
+        <li>MDE Advanced Hunting — KQL queries across the 30-day telemetry store</li>
+      </ul>
+
+      <h3>Remediation and Recovery</h3>
+      <ul>
+        <li>Remove malicious files identified during investigation</li>
+        <li>Revoke any credentials that may have been exposed</li>
+        <li>Apply any patches that the vulnerability was exploiting</li>
+        <li>If the device is significantly compromised: wipe and reprovision via zero-touch</li>
+        <li>Document the incident and adjust detection rules or policies to prevent recurrence</li>
+      </ul>
+
+      <div class="callout warning">
+        <div class="callout-icon">⚠️</div>
+        <div class="callout-body">
+          <div class="callout-title">Wipe is sometimes the right answer</div>
+          <p>For significant compromises, especially those involving persistent malware,
+          rootkits, or compromised credentials, attempting to clean the device in place
+          is risky. A fully managed Mac can be wiped and reprovisioned to a clean state
+          in under an hour. The cost of reprovisioning is almost always lower than the
+          risk of incomplete remediation on a device you can no longer fully trust.</p>
+        </div>
+      </div>
+
+      <!-- ── Phase 6: Offboarding ───────────────────────── -->
+      <h2>Phase 6: Offboarding and Secure Disposal</h2>
+      <p>
+        When an employee leaves, or a device reaches end of life, a structured offboarding
+        process ensures that corporate data is removed and the device is either securely
+        reassigned or disposed of.
+      </p>
+
+      <h3>Employee Departure</h3>
+      <ol class="steps">
+        <li>Revoke the user's Azure AD / Entra ID account — this immediately blocks access to all Microsoft 365 services and invalidates Conditional Access tokens on the device</li>
+        <li>Initiate a remote wipe via Intune (Devices → the device → Wipe)</li>
+        <li>The Mac erases all content and settings; on Apple Silicon and T2 Macs, the encryption keys are destroyed — making recovery of data cryptographically impossible</li>
+        <li>The device reboots to the setup assistant in its factory state</li>
+        <li>Remove the device from ABM assignment and re-assign to the replacement employee's workflow, or de-commission it</li>
+        <li>Remove the device from the Defender portal (Assets → Devices → Offboard device)</li>
+      </ol>
+
+      <h3>Device Disposal</h3>
+      <p>
+        For devices being disposed of (donated, recycled, or sold):
+      </p>
+      <ul>
+        <li>Perform a full wipe via Intune remote wipe or by booting to Recovery Mode and using Erase All Content and Settings</li>
+        <li>On Apple Silicon: the wipe command via Erase All Content and Settings destroys the encryption key in the Secure Enclave — the data is permanently inaccessible</li>
+        <li>Remove the device from your Apple Business Manager account (this releases the ABM assignment, allowing the new owner to enroll it in their own ABM)</li>
+        <li>For devices handling sensitive data: consider additional assurance steps (e.g. a physical data destruction certificate from the recycler) if required by your compliance framework</li>
+      </ul>
+
+      <div class="callout info">
+        <div class="callout-icon">ℹ️</div>
+        <div class="callout-body">
+          <div class="callout-title">Erase All Content and Settings vs. Recovery Mode erase</div>
+          <p>On macOS Monterey (12) and later, <strong>Erase All Content and Settings</strong>
+          is available directly in System Settings (General → Transfer or Reset) without
+          booting to Recovery Mode. This wipes the device in place — destroying FileVault
+          keys, removing all user data, and returning the Mac to factory state. This is
+          the recommended wipe method for Apple Silicon and T2 Macs going to a new owner.</p>
+        </div>
+      </div>
+
+      <!-- ── Lifecycle Summary ──────────────────────────── -->
+      <h2>Lifecycle Security Principles</h2>
+      <p>
+        The common thread across all lifecycle phases is that <strong>security decisions
+        made early pay dividends throughout the device's life</strong>. A Mac purchased
+        through ABM, enrolled via ADE, and managed by a well-configured Intune setup
+        requires less day-to-day intervention, is easier to remediate when incidents occur,
+        and can be retired securely with a single click. Investments in getting the
+        lifecycle right at the start reduce the total cost of security management across
+        the fleet's lifespan.
+      </p>
+
+      <div id="chapterNav"></div>
+    </div><!-- /content -->
+  </main>
+</div>
+
+<script src="nav.js"></script>
+</body>
+</html>

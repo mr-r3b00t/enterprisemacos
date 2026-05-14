@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ch 3: Personal Device Security | Modern macOS Security</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <button class="icon-btn" onclick="toggleSidebar()" title="Toggle navigation">
+    <svg width="17" height="13" viewBox="0 0 17 13" fill="none">
+      <rect width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="5.6" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="11.2" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+    </svg>
+  </button>
+  <span class="topbar-title">Modern macOS Security</span>
+  <div class="topbar-spacer"></div>
+  <button class="theme-btn" onclick="toggleTheme()">
+    <span id="themeIcon">🌙</span>
+    <span id="themeLbl">Dark mode</span>
+  </button>
+</div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+
+  <main class="main">
+    <div class="read-progress"><div class="read-progress-fill" id="progressFill"></div></div>
+
+    <div class="content">
+
+      <div class="chapter-eyebrow">Chapter 3</div>
+      <h1>Personal Device Security</h1>
+      <p class="chapter-intro">
+        This chapter is for anyone who owns and manages their own Mac — whether it's
+        a home machine, a freelancer's workstation, or a personal device also used for
+        work. The focus is on practical decisions: account structure, authentication,
+        networks, browsers, backups and developing the habits that turn good intentions
+        into consistent security.
+      </p>
+
+      <!-- ── Account Structure ──────────────────────────── -->
+      <h2>Account Structure</h2>
+      <p>
+        When you set up a new Mac, macOS creates your initial account with
+        <strong>Administrator</strong> privileges. This is convenient, but it means every
+        application you run, every script you execute, and every mistake you make happens
+        with the ability to modify system-level settings. On many systems, this is how
+        malware installs itself — by inheriting the same permissions as the user running it.
+      </p>
+
+      <h3>Standard vs Administrator Accounts</h3>
+      <p>
+        A better model is to have <strong>two accounts</strong>:
+      </p>
+      <ol>
+        <li>An <strong>Administrator account</strong> with a strong, unique password — used only when you need to install software or change system settings</li>
+        <li>A <strong>Standard account</strong> for everything else — your daily driver</li>
+      </ol>
+      <p>
+        Standard users cannot install software in <code>/Applications</code>, cannot modify
+        system preferences that require administrator authentication, and cannot write to
+        system paths. When running as a standard user, macOS still prompts for the admin
+        password when needed — it just means the elevated privilege is explicitly requested
+        rather than constantly available.
+      </p>
+      <p>Create a new standard account at: <strong>System Settings → Users &amp; Groups → Add Account</strong>.</p>
+
+      <div class="callout tip">
+        <div class="callout-icon">💡</div>
+        <div class="callout-body">
+          <div class="callout-title">Keep the admin account logged out</div>
+          <p>Your administrator account doesn't need to be your primary, logged-in account.
+          Create it, give it a strong password, and use it only when macOS prompts you for
+          elevated credentials. You never need to actively log in to the admin account for
+          routine use.</p>
+        </div>
+      </div>
+
+      <h3>Guest Account</h3>
+      <p>
+        macOS includes a built-in Guest account that allows temporary access without
+        creating a full user account. Guest sessions are ephemeral — all data is deleted
+        when the session ends. If you never need to offer a Mac to guests, disable the
+        Guest account: <strong>System Settings → Users &amp; Groups → Guest User → Allow guests to log in to this computer</strong> (off).
+      </p>
+
+      <!-- ── Passwords & Authentication ─────────────────── -->
+      <h2>Passwords and Authentication</h2>
+
+      <h3>Login Password Strength</h3>
+      <p>
+        Your macOS login password is the key that unlocks your FileVault encryption and
+        your login keychain. It deserves to be strong. A strong password for macOS should:
+      </p>
+      <ul>
+        <li>Be at least 12 characters long (longer is better)</li>
+        <li>Not be based on any dictionary word or personal information</li>
+        <li>Be unique — not shared with any other account</li>
+        <li>Be something you can type at boot (since Touch ID is not available at the pre-boot screen)</li>
+      </ul>
+      <p>
+        A good approach is a <strong>passphrase</strong>: four or more random words joined
+        together (e.g. <em>correct-horse-battery-staple</em> style). These are long enough
+        to be cryptographically strong but easier to type accurately than a random character
+        string.
+      </p>
+
+      <h3>Password Manager</h3>
+      <p>
+        Use a password manager for all other credentials. macOS's built-in Passwords app
+        (or iCloud Keychain) works well if you're in the Apple ecosystem. Dedicated
+        cross-platform managers such as 1Password, Bitwarden, or Dashlane are good
+        alternatives — especially if you use non-Apple devices.
+      </p>
+      <p>
+        With a password manager, every account should have a unique, randomly generated
+        password. Password reuse is one of the most common causes of account compromise —
+        a breach at one service exposing your password becomes an attack on every other
+        service where you use the same credentials.
+      </p>
+
+      <h3>Two-Factor Authentication (2FA)</h3>
+      <p>
+        Enable 2FA on every account that supports it — especially your Apple ID, email,
+        financial services, and any work accounts. Apple ID in particular should always
+        use 2FA: it controls iCloud Keychain sync, Find My Mac, and device backup and
+        recovery. A compromised Apple ID can be a path to significant personal data loss
+        and device access.
+      </p>
+      <p>
+        For the strongest 2FA, prefer hardware security keys (YubiKey) or app-based TOTP
+        codes (Authenticator apps) over SMS codes — SMS-based 2FA is vulnerable to SIM
+        swapping attacks.
+      </p>
+
+      <!-- ── Screen Lock ─────────────────────────────────── -->
+      <h2>Screen Lock and Auto-Lock</h2>
+      <p>
+        FileVault protects data when the Mac is off. Screen lock protects it when you
+        walk away from a running machine. Configure:
+      </p>
+      <ul>
+        <li><strong>Require password immediately after screen saver or sleep</strong> — enable this in System Settings → Lock Screen</li>
+        <li><strong>Screen saver delay</strong> — set to 5 minutes or less for office environments, 10–15 minutes for home use</li>
+        <li><strong>Shortcut to lock</strong> — learn <strong>Control + Command + Q</strong> to instantly lock the screen</li>
+      </ul>
+
+      <div class="callout warning">
+        <div class="callout-icon">⚠️</div>
+        <div class="callout-body">
+          <div class="callout-title">Physical access defeats most software security</div>
+          <p>If someone has unattended physical access to your unlocked Mac, very little
+          can protect you. Lock your screen every time you walk away — even for 30 seconds.
+          This is especially important in shared spaces such as offices, coffee shops, and
+          open-plan coworking environments.</p>
+        </div>
+      </div>
+
+      <!-- ── Network Security ───────────────────────────── -->
+      <h2>Network Security</h2>
+
+      <h3>Wi-Fi Hygiene</h3>
+      <p>
+        Public Wi-Fi networks — in coffee shops, airports, hotels, and coworking spaces —
+        are shared networks where you have no control over who else is on the network or
+        what equipment is operating it. While most modern web traffic is encrypted with
+        TLS, there are still meaningful risks:
+      </p>
+      <ul>
+        <li>Evil twin access points (attackers broadcasting a network with the same name as a legitimate one)</li>
+        <li>DNS manipulation by the network operator</li>
+        <li>Traffic interception for older or misconfigured services</li>
+        <li>Lateral movement from other compromised devices on the same network segment</li>
+      </ul>
+      <p>
+        Best practice on public Wi-Fi:
+      </p>
+      <ul>
+        <li>Use a <strong>VPN</strong> — all traffic is encrypted to the VPN server before reaching the network</li>
+        <li>Turn off <strong>Wi-Fi when not in use</strong> to prevent automatic association with saved networks</li>
+        <li>Use <strong>Private Wi-Fi Address</strong> (enabled by default in macOS 15) — randomises your MAC address per network, preventing device tracking</li>
+        <li>Disable automatic joining for networks you don't trust</li>
+      </ul>
+      <p>Enable Private Wi-Fi Address: tap the ⓘ next to a network in System Settings → Wi-Fi.</p>
+
+      <h3>Home Router Security</h3>
+      <p>
+        Your home network is the first perimeter around every device in your house.
+        Apply these settings to your home router:
+      </p>
+      <ul>
+        <li>Use <strong>WPA3</strong> encryption if your router supports it; WPA2-AES is acceptable if not</li>
+        <li>Change the default admin password to something strong and unique</li>
+        <li>Disable remote management (access to the router admin panel from outside your network)</li>
+        <li>Keep the router firmware updated</li>
+        <li>Use a guest Wi-Fi network for IoT devices, keeping them off the same segment as your Mac</li>
+      </ul>
+
+      <h3>VPN Considerations</h3>
+      <p>
+        A VPN is not a magic privacy tool, but it is the right tool for specific scenarios.
+        Use a VPN:
+      </p>
+      <ul>
+        <li>On public Wi-Fi</li>
+        <li>When accessing work resources from home (corporate VPN)</li>
+        <li>When you want to prevent your ISP from seeing your traffic</li>
+      </ul>
+      <p>
+        Choose a VPN provider with a credible no-logs policy, preferably one that has
+        undergone independent auditing. Avoid free VPN services — your traffic data is
+        the product they are selling.
+      </p>
+
+      <!-- ── Browser Security ───────────────────────────── -->
+      <h2>Browser Security</h2>
+      <p>
+        The web browser is the highest-risk application on most Macs — it executes arbitrary
+        code from every website you visit and handles your most sensitive credentials.
+      </p>
+
+      <h3>Choosing a Browser</h3>
+      <p>
+        Safari, Chrome, Firefox, and Brave are all reasonable choices on macOS. Safari has
+        the advantage of tight integration with the macOS security model and iCloud Keychain.
+        Regardless of browser, apply these settings:
+      </p>
+      <ul>
+        <li>Enable <strong>Safe Browsing</strong> (Chrome/Firefox) or <strong>Fraudulent Website Warning</strong> (Safari) — these check URLs against known phishing and malware site databases</li>
+        <li>Keep the browser updated automatically</li>
+        <li>Review installed extensions — each extension has broad access to your browsing data; only install extensions from sources you trust</li>
+        <li>Use the browser's built-in password manager (or your third-party one) — avoid saving passwords to an insecure notes file</li>
+      </ul>
+
+      <h3>DNS Security</h3>
+      <p>
+        Switching your DNS resolver from your ISP's default to a privacy-respecting, filtering
+        resolver can block connections to known malicious domains before your browser even
+        loads them. Options include:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Provider</th><th>Primary DNS</th><th>Security filtering</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Cloudflare</td><td>1.1.1.1 / 1.0.0.1</td><td>1.1.1.2 (malware) / 1.1.1.3 (malware + adult)</td></tr>
+            <tr><td>Quad9</td><td>9.9.9.9</td><td>Yes — blocks known malicious domains by default</td></tr>
+            <tr><td>Google</td><td>8.8.8.8 / 8.8.4.4</td><td>No filtering by default</td></tr>
+            <tr><td>NextDNS</td><td>Custom</td><td>Configurable block lists, logging, analytics</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Configure DNS at: <strong>System Settings → Network → [your network] → Details → DNS</strong>.</p>
+
+      <!-- ── Email & Phishing ───────────────────────────── -->
+      <h2>Email Safety and Phishing Awareness</h2>
+      <p>
+        Email remains the most common initial access vector for attackers. Phishing emails
+        attempt to deceive you into clicking a link to a fake login page, opening a
+        malicious attachment, or calling a fraudulent phone number.
+      </p>
+      <p>
+        Key indicators that an email may be malicious:
+      </p>
+      <ul>
+        <li><strong>Urgency</strong> — "Your account will be suspended in 24 hours", "Immediate action required"</li>
+        <li><strong>Mismatched sender address</strong> — the display name says "Apple Support" but the address is from a random domain</li>
+        <li><strong>Suspicious links</strong> — hover over links before clicking; the actual URL should match where you expect to go</li>
+        <li><strong>Unexpected attachments</strong> — especially .dmg, .pkg, .zip, or Office files from unknown senders</li>
+        <li><strong>Requests for credentials</strong> — legitimate services never ask for your password via email</li>
+        <li><strong>Grammar and spelling</strong> — still present in many phishing attempts, though AI-generated phishing has improved this significantly</li>
+      </ul>
+
+      <div class="callout danger">
+        <div class="callout-icon">🚨</div>
+        <div class="callout-body">
+          <div class="callout-title">Verify before you act</div>
+          <p>If you receive an unexpected email claiming to be from your bank, Apple, or
+          your employer — even if it looks legitimate — do not click any links. Go directly
+          to the organisation's website by typing the address, or call them on a number
+          you already know. Attackers can fake sender addresses and copy the visual design
+          of any legitimate communication.</p>
+        </div>
+      </div>
+
+      <!-- ── Backups ──────────────────────────────────────── -->
+      <h2>Backup Strategy</h2>
+      <p>
+        A backup is not just a disaster recovery tool — it is a ransomware mitigation,
+        a protection against hardware failure, and a way to recover from your own mistakes.
+        The industry-standard framework is the <strong>3-2-1 rule</strong>:
+      </p>
+      <ul>
+        <li><strong>3</strong> copies of your data</li>
+        <li><strong>2</strong> different storage media types</li>
+        <li><strong>1</strong> offsite (remote) copy</li>
+      </ul>
+
+      <h3>Time Machine</h3>
+      <p>
+        macOS's built-in <strong>Time Machine</strong> is an excellent local backup
+        solution. It creates incremental, versioned backups to an external drive or a
+        network location (NAS, AirPort Time Capsule, or compatible NAS). Key properties:
+      </p>
+      <ul>
+        <li>Hourly backups for the past 24 hours</li>
+        <li>Daily backups for the past month</li>
+        <li>Weekly backups until the backup drive is full</li>
+        <li>Encrypted backups — always enable encryption for your Time Machine volume</li>
+      </ul>
+      <p>Configure at: <strong>System Settings → General → Time Machine</strong>. Enable <strong>Encrypt Backup</strong>.</p>
+
+      <h3>Cloud Backup</h3>
+      <p>
+        Time Machine alone provides only a local backup. Add a cloud backup to fulfil the
+        offsite requirement of 3-2-1. Options include iCloud Drive (for documents and
+        Desktop sync), Backblaze Personal Backup (continuous full-system backup), or
+        Arq Backup (S3/B2/cloud flexible). For most personal users, a combination of
+        Time Machine and iCloud Drive covers the majority of important data.
+      </p>
+
+      <div class="callout warning">
+        <div class="callout-icon">⚠️</div>
+        <div class="callout-body">
+          <div class="callout-title">Test your backups</div>
+          <p>A backup you have never tested restoring from is not a backup — it is an
+          untested assumption. Periodically restore a sample of files from your Time
+          Machine backup to verify that the backup is working and the restore process
+          is something you know how to do before you need to do it under stress.</p>
+        </div>
+      </div>
+
+      <!-- ── Privacy Audit ──────────────────────────────── -->
+      <h2>Privacy Settings Audit</h2>
+      <p>
+        Perform a privacy audit of your Mac at least once a year — and after installing
+        major new software. Work through each category in
+        <strong>System Settings → Privacy &amp; Security</strong>:
+      </p>
+      <ul>
+        <li><strong>Location Services</strong> — is every listed app's access justified?  Consider setting most to "Never" or "While Using"</li>
+        <li><strong>Contacts, Calendars, Reminders</strong> — only apps that clearly need this information should have access</li>
+        <li><strong>Photos</strong> — prefer "Selected Photos" over "Full Access" where the app supports it</li>
+        <li><strong>Camera and Microphone</strong> — revoke access for any app you no longer actively use for video/audio</li>
+        <li><strong>Full Disk Access</strong> — this list should be short: your backup software, security software, and perhaps one or two utilities</li>
+        <li><strong>Accessibility</strong> — review every entry; most normal apps should not be here</li>
+        <li><strong>Screen Recording</strong> — any app listed here can see everything on your screen</li>
+      </ul>
+      <p>Also check: <strong>System Settings → General → Login Items &amp; Extensions</strong>.
+      This shows everything that runs at startup or has system extensions installed. Remove
+      anything you don't recognise or no longer need.</p>
+
+      <!-- ── Summary ────────────────────────────────────── -->
+      <h2>Building Security Habits</h2>
+      <p>
+        Security is less about any single configuration and more about consistent habits.
+        The most secure Mac in the world provides limited protection if the person using
+        it clicks on phishing links, reuses passwords, and leaves it unlocked in public.
+      </p>
+      <p>
+        Focus on making good security behaviour the path of least resistance:
+        use Touch ID and a password manager so strong authentication is effortless,
+        configure automatic backups so you never have to remember to back up, and
+        enable automatic updates so patching is not a manual chore. When security
+        competes with convenience, convenience usually wins — so remove that competition
+        wherever possible.
+      </p>
+      <p>
+        The next chapter addresses a specific context that introduces additional complexity:
+        using a personal Mac for work — the BYOD scenario.
+      </p>
+
+      <div id="chapterNav"></div>
+    </div><!-- /content -->
+  </main>
+</div>
+
+<script src="nav.js"></script>
+</body>
+</html>

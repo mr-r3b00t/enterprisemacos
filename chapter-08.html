@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ch 8: Threats, Detection & Response | Modern macOS Security</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <button class="icon-btn" onclick="toggleSidebar()" title="Toggle navigation">
+    <svg width="17" height="13" viewBox="0 0 17 13" fill="none">
+      <rect width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="5.6" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="11.2" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+    </svg>
+  </button>
+  <span class="topbar-title">Modern macOS Security</span>
+  <div class="topbar-spacer"></div>
+  <button class="theme-btn" onclick="toggleTheme()">
+    <span id="themeIcon">🌙</span>
+    <span id="themeLbl">Dark mode</span>
+  </button>
+</div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+
+  <main class="main">
+    <div class="read-progress"><div class="read-progress-fill" id="progressFill"></div></div>
+
+    <div class="content">
+
+      <div class="chapter-eyebrow">Chapter 8</div>
+      <h1>Threats, Detection &amp; Response</h1>
+      <p class="chapter-intro">
+        Understanding what attacks look like on macOS — and how to detect them using
+        the platform's native tools — is essential for anyone responsible for Mac security.
+        This chapter covers the current threat landscape, how macOS malware behaves,
+        the native logging infrastructure, indicators of compromise, and a practical
+        approach to incident response.
+      </p>
+
+      <!-- ── Threat Landscape ────────────────────────────── -->
+      <h2>The macOS Threat Landscape</h2>
+      <p>
+        macOS malware has grown significantly in both volume and sophistication. Driven by
+        the platform's rising enterprise adoption and the high value of Mac users' credentials
+        and data, attackers have invested meaningfully in macOS-specific tooling. The "Macs
+        don't get viruses" era is long over.
+      </p>
+      <p>
+        macOS malware tends to fall into a few broad categories:
+      </p>
+
+      <h3>Infostealers</h3>
+      <p>
+        Infostealers are among the most prevalent and commercially significant macOS
+        threats. They exist to harvest credentials, cryptographic wallet keys, browser
+        cookies, and authentication tokens — everything needed to access financial accounts
+        and corporate systems. They typically achieve persistence and then quietly exfiltrate
+        data, sometimes for weeks before detection.
+      </p>
+      <p>Notable examples:</p>
+      <ul>
+        <li><strong>Atomic macOS Stealer (AMOS)</strong> — sold as crimeware-as-a-service on Telegram since 2023. Targets Keychain passwords, browser data, crypto wallets, and files. Distributed via malicious .dmg files masquerading as legitimate software (Notion, Slack, Chrome updates).</li>
+        <li><strong>KeySteal</strong> — targets the macOS Keychain directly, exfiltrating stored passwords.</li>
+        <li><strong>MetaStealer</strong> — actively developed infostealer targeting business users; uses fake installer DMGs.</li>
+      </ul>
+
+      <h3>Adware and Potentially Unwanted Applications (PUAs)</h3>
+      <p>
+        Adware is the most common category of macOS malware by volume, though typically
+        the lowest severity. It injects advertising, hijacks browser search engines, and
+        installs browser extensions without consent. Some adware families are persistent
+        and difficult to remove, installing LaunchDaemons and system extensions that
+        survive normal removal attempts.
+      </p>
+      <ul>
+        <li><strong>Adload</strong> — one of the most persistent adware/proxy families on macOS. Installs browser extensions, creates a proxy server on the Mac, and has survived dozens of XProtect signature updates by continuously evolving.</li>
+        <li><strong>Shlayer / Bundlore</strong> — adware distribution families that use fake Flash Player updates, pirated software sites, and YouTube comment spam to lure downloads.</li>
+      </ul>
+
+      <h3>Nation-State and APT Malware</h3>
+      <p>
+        State-sponsored threat actors have developed macOS-targeting malware for targeted
+        attacks — primarily espionage campaigns against specific organisations or individuals.
+      </p>
+      <ul>
+        <li><strong>DPRK / Lazarus Group</strong> — North Korean APT with a long history of macOS targeting. RustBucket (2023) — a Rust-based backdoor delivered via fake PDF reader apps targeting financial and crypto firms. DreamJob campaigns use fake job offers to deliver malware to developers.</li>
+        <li><strong>macOS.Macma</strong> — a sophisticated backdoor linked to Chinese threat actors, capable of keylogging, screen capture, audio recording, and file exfiltration.</li>
+        <li><strong>XCSSET</strong> — malware that injects itself into Xcode projects, spreading through developer source code. Can steal browser data, screenshots, and cryptocurrency.</li>
+      </ul>
+
+      <h3>Ransomware</h3>
+      <p>
+        macOS ransomware is less common than on Windows, partly because macOS's permission
+        model makes bulk file encryption harder for a normal user process to accomplish.
+        However, it does exist:
+      </p>
+      <ul>
+        <li><strong>KeRanger</strong> — the first known functional macOS ransomware, distributed through the Transmission BitTorrent client in 2016.</li>
+        <li><strong>ThiefQuest / EvilQuest</strong> (2020) — combined ransomware with infostealer and backdoor capabilities.</li>
+      </ul>
+
+      <!-- ── Attack Vectors ──────────────────────────────── -->
+      <h2>Common Attack Vectors</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Vector</th><th>How it works</th><th>Example</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Malicious DMG/PKG</strong></td>
+              <td>Attacker distributes a .dmg or .pkg file disguised as legitimate software — a tool update, cracked app, or installer</td>
+              <td>AMOS distributed as "Notion installer"</td>
+            </tr>
+            <tr>
+              <td><strong>Phishing email</strong></td>
+              <td>Email contains a link to a malicious download page or a malicious attachment that executes on open</td>
+              <td>RustBucket delivered via fake PDF reader</td>
+            </tr>
+            <tr>
+              <td><strong>Malvertising</strong></td>
+              <td>Legitimate-looking ads on search engines (particularly Google) point to malicious software download pages that rank for software names</td>
+              <td>Fake Homebrew, Slack, Arc browser installers</td>
+            </tr>
+            <tr>
+              <td><strong>Supply chain</strong></td>
+              <td>Legitimate software or a developer's build environment is compromised; malware is distributed to users through normal software channels</td>
+              <td>XCSSET via compromised Xcode projects</td>
+            </tr>
+            <tr>
+              <td><strong>Browser extensions</strong></td>
+              <td>Malicious extensions installed via social engineering or bundled with other software; gain access to browsing data and can intercept credentials</td>
+              <td>Adload browser extension component</td>
+            </tr>
+            <tr>
+              <td><strong>Social engineering / vishing</strong></td>
+              <td>Attacker contacts victim by phone or chat, impersonates IT support, convinces them to install remote access tools or disable security controls</td>
+              <td>Fake IT support scams</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ── Persistence ────────────────────────────────── -->
+      <h2>Persistence Mechanisms</h2>
+      <p>
+        After initial infection, most malware seeks to persist across reboots. Understanding
+        the common macOS persistence locations is essential for both detection and forensic
+        investigation.
+      </p>
+
+      <h3>LaunchAgents and LaunchDaemons</h3>
+      <p>
+        The most common macOS persistence mechanism. LaunchAgents run in the context of
+        a logged-in user; LaunchDaemons run as root at system boot, regardless of which
+        user is logged in.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Location</th><th>Scope</th><th>Runs as</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>~/Library/LaunchAgents/</code></td><td>Per-user</td><td>Logged-in user</td></tr>
+            <tr><td><code>/Library/LaunchAgents/</code></td><td>All users</td><td>Logged-in user</td></tr>
+            <tr><td><code>/Library/LaunchDaemons/</code></td><td>System-wide</td><td>root</td></tr>
+            <tr><td><code>/System/Library/LaunchAgents/</code></td><td>System (SIP-protected)</td><td>Logged-in user</td></tr>
+            <tr><td><code>/System/Library/LaunchDaemons/</code></td><td>System (SIP-protected)</td><td>root</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Legitimate software uses these locations. Malware also uses them. Investigate any
+        plist files in <code>~/Library/LaunchAgents/</code> or <code>/Library/LaunchDaemons/</code>
+        that reference executables in unusual locations (e.g. <code>/tmp/</code>,
+        <code>~/.cache/</code>, or hidden directories).
+      </p>
+
+      <h3>Other Persistence Locations</h3>
+      <ul>
+        <li><code>~/Library/Application Support/</code> — common location for malware executables</li>
+        <li>Login Items (System Settings → General → Login Items) — visible to the user, therefore less preferred by malware</li>
+        <li>Cron jobs (<code>crontab -l</code>) — less common but used by some older malware</li>
+        <li>Periodic scripts (<code>/etc/periodic/</code>) — run by the OS on daily/weekly/monthly schedules</li>
+        <li>Bash/Zsh profile files (<code>~/.zshrc</code>, <code>~/.bash_profile</code>) — simple but effective shell persistence</li>
+      </ul>
+
+      <!-- ── Unified Log System ─────────────────────────── -->
+      <h2>The Unified Log System</h2>
+      <p>
+        macOS uses the <strong>Unified Logging System (ULS)</strong>, introduced in
+        macOS Sierra (10.12), as its primary logging infrastructure. ULS replaced
+        the older ASL (Apple System Logger) and <code>syslog</code>. Almost every
+        macOS subsystem writes to ULS — making it an invaluable source of forensic
+        evidence during security investigations.
+      </p>
+      <p>
+        Log data is stored compressed in a binary format at:
+      </p>
+      <ul>
+        <li><code>/var/db/diagnostics/</code> — the main log archive</li>
+        <li><code>/var/db/uuidtext/</code> — message format strings (required to decode log entries)</li>
+      </ul>
+
+      <h3>Querying the Unified Log</h3>
+      <p>
+        The <code>log</code> command-line tool is the primary interface to ULS:
+      </p>
+      <pre><code># Stream live log events (Ctrl+C to stop)
+log stream --level debug
+
+# Show events from the last hour
+log show --last 1h
+
+# Filter by subsystem (security-relevant example)
+log show --predicate 'subsystem == "com.apple.TCC"' --last 2h
+
+# Filter Gatekeeper / code signing decisions
+log show --predicate 'subsystem == "com.apple.syspolicy"' --last 24h
+
+# Find sudo usage (privilege escalation)
+log show --predicate 'process == "sudo"' --last 24h --info
+
+# Authentication events
+log show --predicate 'category == "authentication"' --last 24h
+
+# MDM activity (Intune check-ins, policy pushes)
+log show --predicate 'subsystem == "com.apple.ManagedClient"' --last 8h
+
+# SSH connections
+log show --predicate 'process == "sshd"' --last 24h
+
+# LaunchServices (app launches)
+log show --predicate 'subsystem == "com.apple.launchservices"' --last 4h --info
+
+# XProtect scan results
+log show --predicate 'process == "XProtect"' --last 7d</code></pre>
+
+      <h3>Security-Relevant ULS Subsystems</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Subsystem / process</th><th>What it logs</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>com.apple.TCC</code></td><td>Permission grants and denials for camera, mic, files, etc.</td></tr>
+            <tr><td><code>com.apple.syspolicy</code></td><td>Gatekeeper decisions on application launches</td></tr>
+            <tr><td><code>com.apple.security</code></td><td>Code signing verification events</td></tr>
+            <tr><td><code>com.apple.sandbox</code></td><td>Sandbox violations</td></tr>
+            <tr><td><code>com.apple.ManagedClient</code></td><td>MDM profile installations, commands received</td></tr>
+            <tr><td><code>com.apple.XprotectFramework</code></td><td>XProtect scan results and detections</td></tr>
+            <tr><td><code>sudo</code></td><td>sudo command executions (who ran what as root)</td></tr>
+            <tr><td><code>sshd</code></td><td>SSH connection attempts and authentications</td></tr>
+            <tr><td><code>kernel</code></td><td>System extension loads, kext loads (if applicable)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout tip">
+        <div class="callout-icon">💡</div>
+        <div class="callout-body">
+          <div class="callout-title">Export logs before wiping</div>
+          <p>If you are about to wipe a compromised device, collect the log archive first.
+          Export the ULS archive using:</p>
+          <pre style="margin:8px 0 0"><code>log collect --output /path/to/output.logarchive --last 7d</code></pre>
+          <p style="margin-top:8px">This creates a portable archive you can analyse later with Console.app or the
+          <code>log</code> command — even after the device is wiped.</p>
+        </div>
+      </div>
+
+      <!-- ── IOCs and Signs ──────────────────────────────── -->
+      <h2>Signs of Compromise</h2>
+      <p>
+        Not all compromises generate immediate MDE alerts. Know the behavioural and
+        technical indicators that warrant investigation:
+      </p>
+
+      <h3>Behavioural Indicators</h3>
+      <ul>
+        <li>Unexpected network connections to unusual external IPs or domains</li>
+        <li>Unfamiliar processes consuming CPU or network bandwidth consistently</li>
+        <li>New items appearing in Login Items or LaunchAgents the user did not install</li>
+        <li>Browser home page or search engine changed without user action</li>
+        <li>Unexpected TCC permission prompts (especially for accessibility or full disk access)</li>
+        <li>macOS Security alerts about blocked software or Gatekeeper warnings</li>
+        <li>Unexpected outbound data volume (check via Activity Monitor → Network)</li>
+      </ul>
+
+      <h3>Technical Investigation Commands</h3>
+      <pre><code># List all running processes and their open network connections
+lsof -i -nP | grep ESTABLISHED
+
+# Show all listening ports
+sudo lsof -nP -iTCP -sTCP:LISTEN
+
+# Check all LaunchAgents for the current user
+ls -la ~/Library/LaunchAgents/
+ls -la /Library/LaunchAgents/
+ls -la /Library/LaunchDaemons/
+
+# Check login items from command line
+osascript -e 'tell application "System Events" to get the name of every login item'
+
+# Check for unusual cron jobs
+crontab -l
+sudo crontab -l
+
+# Show recently modified files in common malware locations
+find ~/Library/Application\ Support/ -newer /tmp -type f 2>/dev/null | head -50
+find ~/Library/LaunchAgents/ -newer /tmp -type f 2>/dev/null
+
+# Check code signature of a suspicious binary
+codesign -dv --verbose=4 /path/to/suspicious/binary
+
+# Check if binary is quarantined
+xattr -l /path/to/file
+
+# Network connections with process names
+netstat -anp tcp</code></pre>
+
+      <!-- ── Response Steps ─────────────────────────────── -->
+      <h2>Incident Response: Step by Step</h2>
+
+      <h3>1. Contain</h3>
+      <p>
+        Stop the bleeding before investigating. If the threat is active:
+      </p>
+      <ul>
+        <li>Isolate via MDE (preferred — keeps the MDE channel open) or disconnect from network manually</li>
+        <li>Do not power off the device — volatile memory (RAM) may contain valuable evidence</li>
+        <li>Revoke user credentials immediately if credential theft is suspected</li>
+      </ul>
+
+      <h3>2. Collect</h3>
+      <p>
+        Gather evidence before anything changes:
+      </p>
+      <pre><code># Collect MDE investigation package (from Defender portal)
+# Or manually collect:
+
+# Full process listing
+ps aux > /tmp/ir_processes.txt
+
+# Network connections
+lsof -i -nP > /tmp/ir_network.txt
+
+# LaunchAgents and LaunchDaemons
+ls -laR ~/Library/LaunchAgents/ > /tmp/ir_agents.txt
+ls -laR /Library/LaunchDaemons/ >> /tmp/ir_agents.txt
+
+# Unified log archive
+log collect --output /tmp/ir_logs.logarchive --last 7d
+
+# System info
+system_profiler SPSoftwareDataType SPHardwareDataType > /tmp/ir_sysinfo.txt</code></pre>
+
+      <h3>3. Analyse</h3>
+      <p>
+        Review collected evidence:
+      </p>
+      <ul>
+        <li>Identify the initial infection vector — where did the malware come from?</li>
+        <li>Establish the timeline — when did the infection occur? What has it done since?</li>
+        <li>Determine scope — is this limited to one device, or is there evidence of lateral movement?</li>
+        <li>Identify all persistence mechanisms — LaunchAgents, login items, cron</li>
+        <li>Check for credential access — were Keychain passwords, browser data, or tokens accessed?</li>
+      </ul>
+
+      <h3>4. Eradicate</h3>
+      <p>For most managed Macs, the cleanest eradication is a complete wipe and
+      reprovision. If attempting in-place removal:</p>
+      <ul>
+        <li>Kill the malicious process</li>
+        <li>Remove all LaunchAgent/LaunchDaemon plists associated with the malware</li>
+        <li>Remove the malware binary and any associated files</li>
+        <li>Remove any malicious browser extensions</li>
+        <li>Reset any hijacked browser settings</li>
+        <li>Run an MDE full scan to verify</li>
+      </ul>
+
+      <h3>5. Recover and Learn</h3>
+      <ul>
+        <li>Restore from a known-clean backup if needed</li>
+        <li>Reset all credentials that may have been exposed</li>
+        <li>Notify affected users and, if required, regulators or customers</li>
+        <li>Write a post-incident report capturing timeline, root cause, and remediation</li>
+        <li>Update detection rules, policies, or user training based on what the incident revealed</li>
+      </ul>
+
+      <div id="chapterNav"></div>
+    </div><!-- /content -->
+  </main>
+</div>
+
+<script src="nav.js"></script>
+</body>
+</html>

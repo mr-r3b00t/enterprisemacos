@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ch 9: Advanced Topics | Modern macOS Security</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <button class="icon-btn" onclick="toggleSidebar()" title="Toggle navigation">
+    <svg width="17" height="13" viewBox="0 0 17 13" fill="none">
+      <rect width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="5.6" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="11.2" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+    </svg>
+  </button>
+  <span class="topbar-title">Modern macOS Security</span>
+  <div class="topbar-spacer"></div>
+  <button class="theme-btn" onclick="toggleTheme()">
+    <span id="themeIcon">🌙</span>
+    <span id="themeLbl">Dark mode</span>
+  </button>
+</div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+
+  <main class="main">
+    <div class="read-progress"><div class="read-progress-fill" id="progressFill"></div></div>
+
+    <div class="content">
+
+      <div class="chapter-eyebrow">Chapter 9</div>
+      <h1>Advanced Topics</h1>
+      <p class="chapter-intro">
+        This chapter covers techniques and frameworks that go beyond baseline configuration:
+        Zero Trust architecture, the CIS macOS Benchmark, the Endpoint Security Framework,
+        threat hunting with Advanced Hunting KQL, SIEM integration, and operating Macs in
+        regulated environments. These are topics for security engineers and advanced IT
+        administrators.
+      </p>
+
+      <!-- ── Zero Trust ──────────────────────────────────── -->
+      <h2>Zero Trust for macOS</h2>
+      <p>
+        Zero Trust is a security model built on the principle that no user, device, or
+        network connection should be implicitly trusted — not because it is inside the
+        corporate perimeter, and not because it was trusted yesterday. Every access
+        request is authenticated, authorised, and validated against a current policy at
+        the time of the request.
+      </p>
+      <p>
+        For macOS in a Microsoft 365 environment, Zero Trust is implemented through a
+        combination of:
+      </p>
+
+      <h3>1. Strong Identity Verification</h3>
+      <p>
+        Every user authenticates with Azure AD / Entra ID using phishing-resistant
+        multi-factor authentication (MFA). Passkeys, hardware FIDO2 keys, or the
+        Microsoft Authenticator app provide significantly stronger assurance than
+        SMS-based MFA. Conditional Access policies ensure that even a valid password
+        alone cannot grant access.
+      </p>
+
+      <h3>2. Device Health Verification</h3>
+      <p>
+        Device trust is established through Intune compliance. A Mac must be:
+      </p>
+      <ul>
+        <li>Enrolled in and managed by Intune</li>
+        <li>Running a minimum macOS version</li>
+        <li>FileVault-enabled</li>
+        <li>Running with MDE sensor active and no active high-severity threats</li>
+        <li>Meeting password policy requirements</li>
+      </ul>
+      <p>
+        Conditional Access enforces that only compliant devices can access Microsoft 365
+        services — regardless of where the user is connecting from.
+      </p>
+
+      <h3>3. Least-Privilege Access</h3>
+      <p>
+        Users receive only the access they need for their role, enforced through:
+      </p>
+      <ul>
+        <li>Azure AD group-based access to SharePoint, Teams, and applications</li>
+        <li>Privileged Identity Management (PIM) — time-limited elevation for administrative access</li>
+        <li>Local macOS accounts run as Standard Users, not Administrators</li>
+        <li>Just-in-time (JIT) admin elevation via tools such as Privileges.app for local admin tasks</li>
+      </ul>
+
+      <h3>4. Continuous Verification</h3>
+      <p>
+        Zero Trust is not a one-time check at login. Continuous Access Evaluation (CAE)
+        in Azure AD monitors signals during a session — if a user's risk level increases
+        (unusual location, compromised credential signals), their token is revoked and
+        they must re-authenticate before continuing.
+      </p>
+
+      <!-- ── CIS Benchmark ───────────────────────────────── -->
+      <h2>CIS macOS Benchmark</h2>
+      <p>
+        The <strong>Center for Internet Security (CIS)</strong> publishes benchmarks for
+        major operating systems, including macOS. The CIS macOS Benchmark is a community-
+        developed, consensus-based security configuration guide — the closest thing to an
+        industry standard for macOS hardening.
+      </p>
+      <p>
+        The benchmark is organised into two levels:
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Level</th><th>Approach</th><th>Suitable for</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Level 1</strong></td>
+              <td>Practical security improvements that do not significantly impact usability or functionality</td>
+              <td>All organisations — minimum baseline</td>
+            </tr>
+            <tr>
+              <td><strong>Level 2</strong></td>
+              <td>More restrictive controls that may impact functionality or require trade-offs</td>
+              <td>High-security environments, regulated industries, sensitive workloads</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Key CIS Controls for macOS (Sample)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Control</th><th>Level</th><th>Verification command</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>FileVault enabled</td>
+              <td>L1</td>
+              <td><code>fdesetup status</code></td>
+            </tr>
+            <tr>
+              <td>Firewall enabled</td>
+              <td>L1</td>
+              <td><code>socketfilterfw --getglobalstate</code></td>
+            </tr>
+            <tr>
+              <td>Stealth mode enabled</td>
+              <td>L1</td>
+              <td><code>socketfilterfw --getstealthmode</code></td>
+            </tr>
+            <tr>
+              <td>Automatic updates enabled</td>
+              <td>L1</td>
+              <td><code>defaults read /Library/Preferences/com.apple.SoftwareUpdate AutomaticCheckEnabled</code></td>
+            </tr>
+            <tr>
+              <td>Screen saver password required</td>
+              <td>L1</td>
+              <td><code>defaults read com.apple.screensaver askForPassword</code></td>
+            </tr>
+            <tr>
+              <td>Remote Login (SSH) disabled</td>
+              <td>L1</td>
+              <td><code>systemsetup -getremotelogin</code></td>
+            </tr>
+            <tr>
+              <td>Remote Management disabled</td>
+              <td>L1</td>
+              <td><code>sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -status</code></td>
+            </tr>
+            <tr>
+              <td>Guest account disabled</td>
+              <td>L1</td>
+              <td><code>dscl . -read /Users/Guest UserShell</code></td>
+            </tr>
+            <tr>
+              <td>Password complexity enforced</td>
+              <td>L1</td>
+              <td><code>pwpolicy -getaccountpolicies</code></td>
+            </tr>
+            <tr>
+              <td>SIP enabled</td>
+              <td>L1</td>
+              <td><code>csrutil status</code></td>
+            </tr>
+            <tr>
+              <td>Gatekeeper enabled</td>
+              <td>L1</td>
+              <td><code>spctl --status</code></td>
+            </tr>
+            <tr>
+              <td>Secure keyboard entry in Terminal</td>
+              <td>L2</td>
+              <td>Terminal preferences → Secure Keyboard Entry</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout info">
+        <div class="callout-icon">ℹ️</div>
+        <div class="callout-body">
+          <div class="callout-title">Automating CIS assessment</div>
+          <p>The open-source tool <strong>mSCP (macOS Security Compliance Project)</strong>
+          from the US National Institute of Standards and Technology (NIST) provides a
+          framework for generating compliance scripts, configuration profiles, and audit
+          tools from security guidance including the CIS benchmark. Find it at
+          <code>github.com/usnistgov/macos_security</code>. The project generates Intune-ready
+          configuration profiles that apply the benchmark controls at scale.</p>
+        </div>
+      </div>
+
+      <!-- ── Endpoint Security Framework ───────────────── -->
+      <h2>Endpoint Security Framework (ESF)</h2>
+      <p>
+        The <strong>Endpoint Security Framework</strong> is Apple's official API for
+        security software to subscribe to kernel-level security events on macOS. Introduced
+        in macOS Catalina (10.15), ESF replaces the older kernel extension model for
+        security tools. It is the API that Microsoft Defender, CrowdStrike Falcon, SentinelOne,
+        and other EDR products use to get real-time notification of security-relevant events.
+      </p>
+
+      <h3>Events Available via ESF</h3>
+      <ul>
+        <li>Process creation, execution, and termination</li>
+        <li>File operations: create, open, rename, delete, write, close</li>
+        <li>Network connections and socket events</li>
+        <li>Mount and unmount events</li>
+        <li>Code signing verification</li>
+        <li>Kernel extension loading</li>
+        <li>Login and authentication events</li>
+        <li>IOKit device events</li>
+      </ul>
+
+      <h3>ESF Authorization Events</h3>
+      <p>
+        Beyond notification (observing events after they happen), ESF also supports
+        <strong>authorization events</strong> — the security tool can intercept an event
+        and either allow or deny it before it completes. This is how modern EDR products
+        provide real-time blocking of malicious activity: subscribing to <code>exec</code>
+        authorization events allows the tool to prevent a process from executing at all
+        if it matches a threat indicator.
+      </p>
+
+      <div class="callout warning">
+        <div class="callout-icon">⚠️</div>
+        <div class="callout-body">
+          <div class="callout-title">ESF requires Full Disk Access and a notarised entitlement</div>
+          <p>Applications that use ESF must be notarised and must hold a specific entitlement
+          granted by Apple. This is not a standard developer certificate — it requires a
+          separate application to Apple. This barrier to entry is intentional: ESF is powerful
+          and should only be used by legitimate security products. The Full Disk Access
+          requirement means you must deploy a PPPC profile via MDM for ESF-based tools
+          to function without user interaction.</p>
+        </div>
+      </div>
+
+      <!-- ── Threat Hunting ─────────────────────────────── -->
+      <h2>Threat Hunting with Advanced Hunting</h2>
+      <p>
+        <strong>Advanced Hunting</strong> in the Microsoft 365 Defender portal allows
+        security analysts to write Kusto Query Language (KQL) queries against up to
+        30 days of telemetry from all MDE-enrolled devices. This is the primary tool
+        for proactive threat hunting — looking for attacker behaviour that has not
+        yet triggered an automated alert.
+      </p>
+
+      <h3>Key macOS Tables in Advanced Hunting</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Table</th><th>Contains</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>DeviceProcessEvents</code></td><td>Process creation events with command lines, parent process info</td></tr>
+            <tr><td><code>DeviceFileEvents</code></td><td>File creation, modification, deletion</td></tr>
+            <tr><td><code>DeviceNetworkEvents</code></td><td>Outbound network connections, DNS lookups</td></tr>
+            <tr><td><code>DeviceLogonEvents</code></td><td>User authentication events</td></tr>
+            <tr><td><code>DeviceAlertEvents</code></td><td>Security alerts raised by the MDE engine</td></tr>
+            <tr><td><code>DeviceInfo</code></td><td>Device inventory — OS version, model, compliance status</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Example KQL Queries for macOS</h3>
+      <pre><code>// Processes spawning shells — potential code execution
+DeviceProcessEvents
+| where DeviceName endswith ".local" or OSPlatform == "macOS"
+| where FileName in ("bash", "zsh", "sh", "python3", "osascript")
+| where InitiatingProcessFileName !in ("Terminal", "iTerm2", "zsh", "bash")
+| project Timestamp, DeviceName, FileName, ProcessCommandLine,
+          InitiatingProcessFileName
+| order by Timestamp desc
+
+// LaunchAgent creation — persistence
+DeviceFileEvents
+| where FolderPath contains "LaunchAgents" or FolderPath contains "LaunchDaemons"
+| where ActionType in ("FileCreated", "FileModified")
+| project Timestamp, DeviceName, FileName, FolderPath, InitiatingProcessFileName
+| order by Timestamp desc
+
+// Connections to unusual ports from high-volume processes
+DeviceNetworkEvents
+| where OSPlatform == "macOS"
+| where RemotePort !in (80, 443, 53, 8080, 8443)
+| where InitiatingProcessFileName !in ("mdatp", "com.apple.WebKit")
+| summarize count() by InitiatingProcessFileName, RemoteIP, RemotePort
+| where count_ > 10
+| order by count_ desc
+
+// Curl/wget with suspicious arguments (download-and-exec patterns)
+DeviceProcessEvents
+| where FileName in ("curl", "wget")
+| where ProcessCommandLine contains "-o " or ProcessCommandLine contains "| bash"
+         or ProcessCommandLine contains "| sh"
+| project Timestamp, DeviceName, ProcessCommandLine
+| order by Timestamp desc
+
+// sudo usage — privilege escalation
+DeviceProcessEvents
+| where FileName == "sudo"
+| project Timestamp, DeviceName, AccountName, ProcessCommandLine, InitiatingProcessFileName
+| order by Timestamp desc</code></pre>
+
+      <!-- ── SIEM Integration ───────────────────────────── -->
+      <h2>SIEM Integration</h2>
+      <p>
+        For organisations with a Security Information and Event Management (SIEM) platform,
+        macOS log data can be forwarded for centralised analysis, correlation, and long-term
+        retention beyond what MDM or MDE store natively.
+      </p>
+
+      <h3>MDE to Sentinel</h3>
+      <p>
+        Microsoft Defender for Endpoint integrates natively with <strong>Microsoft Sentinel</strong>.
+        Enabling the MDE data connector in Sentinel ingests all MDE alerts, incidents, and
+        advanced hunting telemetry tables. KQL queries written in Advanced Hunting can be
+        adapted as Sentinel analytic rules with little modification.
+      </p>
+
+      <h3>Unified Log to SIEM</h3>
+      <p>
+        The macOS Unified Log can be forwarded to a SIEM in several ways:
+      </p>
+      <ul>
+        <li><strong>MDE/EDR forwarding</strong> — most enterprise EDRs including MDE automatically forward relevant macOS events as part of their telemetry stream</li>
+        <li><strong>syslog forwarding</strong> — a LaunchDaemon running <code>log stream</code> piped to a syslog forwarder (e.g. rsyslog, filebeat) can stream events to a SIEM in near real-time</li>
+        <li><strong>Periodic log collection</strong> — collect <code>log collect</code> archives on a schedule and ship them to a log aggregation platform</li>
+      </ul>
+
+      <!-- ── Privileged Access ──────────────────────────── -->
+      <h2>Privileged Access Management on macOS</h2>
+      <p>
+        Local administrator access on macOS is a significant attack surface. Many enterprise
+        Mac deployments grant all users local admin rights "for convenience" — but this
+        dramatically increases the impact of any compromise, as malware or an attacker
+        gains admin-level access without any additional exploitation.
+      </p>
+
+      <h3>Running Users as Standard Users</h3>
+      <p>
+        The correct baseline is to run all end-users as Standard Users — not Administrators.
+        macOS still allows standard users to install software in their home directory and
+        to authenticate for privileged operations using an admin account's credentials
+        when prompted. The Sudo prompt ensures explicit consent for each privileged action.
+      </p>
+
+      <h3>Just-in-Time Admin Elevation</h3>
+      <p>
+        For scenarios where users occasionally need local admin access,
+        <strong>Privileges.app</strong> (an open-source tool from SAP) provides a
+        controlled way to temporarily elevate to local administrator with logging and
+        time limits. The user clicks a button, receives admin rights for a defined
+        period (e.g. 15 minutes), and is automatically demoted when the period expires.
+        All elevations are logged.
+      </p>
+      <p>
+        Privileges.app can be deployed via Intune and configured to enforce a maximum
+        elevation duration and to require a justification before granting elevation.
+      </p>
+
+      <!-- ── Regulated Environments ─────────────────────── -->
+      <h2>macOS in Regulated Environments</h2>
+      <p>
+        Organisations subject to compliance frameworks (PCI DSS, HIPAA, ISO 27001,
+        SOC 2, Cyber Essentials) must map their macOS security controls to the requirements
+        of those frameworks. Key considerations:
+      </p>
+
+      <h3>Encryption Requirements</h3>
+      <p>
+        Most frameworks require encryption of data at rest and in transit. FileVault
+        satisfies the data-at-rest requirement. TLS for all network communications,
+        enforced by the ALF and certificate policy, satisfies data-in-transit requirements.
+        FileVault key escrow in Intune provides the institutional key management required
+        by some frameworks.
+      </p>
+
+      <h3>Audit and Logging</h3>
+      <p>
+        Demonstrate that security-relevant events are logged and retained. The ULS provides
+        comprehensive local logging. Forwarding to a SIEM provides the centralised, tamper-
+        evident audit trail that most frameworks require. Define retention periods (commonly
+        90 days to 1 year depending on the framework) and verify that your log forwarding
+        architecture meets them.
+      </p>
+
+      <h3>Vulnerability Management</h3>
+      <p>
+        MDE's Threat and Vulnerability Management provides continuous vulnerability scanning
+        and a prioritised remediation queue — directly satisfying the vulnerability management
+        requirements of frameworks like PCI DSS (Requirement 6) and ISO 27001 (Annex A.12.6).
+      </p>
+
+      <h3>Access Control</h3>
+      <p>
+        Document how access to sensitive data is controlled and audited. Conditional Access
+        policies, Entra ID group-based access, and MDE compliance integration form a
+        verifiable access control framework. Be able to demonstrate, for any data source:
+        who has access, on what conditions, and how that access is monitored.
+      </p>
+
+      <div id="chapterNav"></div>
+    </div><!-- /content -->
+  </main>
+</div>
+
+<script src="nav.js"></script>
+</body>
+</html>

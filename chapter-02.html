@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ch 2: Built-in Security Features | Modern macOS Security</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <button class="icon-btn" onclick="toggleSidebar()" title="Toggle navigation">
+    <svg width="17" height="13" viewBox="0 0 17 13" fill="none">
+      <rect width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="5.6" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="11.2" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+    </svg>
+  </button>
+  <span class="topbar-title">Modern macOS Security</span>
+  <div class="topbar-spacer"></div>
+  <button class="theme-btn" onclick="toggleTheme()">
+    <span id="themeIcon">🌙</span>
+    <span id="themeLbl">Dark mode</span>
+  </button>
+</div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+
+  <main class="main">
+    <div class="read-progress"><div class="read-progress-fill" id="progressFill"></div></div>
+
+    <div class="content">
+
+      <div class="chapter-eyebrow">Chapter 2</div>
+      <h1>Built-in Security Features</h1>
+      <p class="chapter-intro">
+        macOS ships with a strong set of security tools that most users never fully enable
+        or understand. This chapter covers what is available out of the box — encryption,
+        the firewall, automatic updates, credential management, and the privacy controls
+        you interact with through System Settings.
+      </p>
+
+      <!-- ── FileVault ───────────────────────────────────── -->
+      <h2>FileVault: Full-Disk Encryption</h2>
+      <p>
+        <strong>FileVault</strong> is macOS's built-in full-disk encryption feature. When
+        enabled, the contents of your startup volume are encrypted using
+        <strong>XTS-AES-128 with a 256-bit key</strong>. Without the correct credentials,
+        the data on the disk is unreadable — to anyone who steals the device, pulls the
+        drive, or boots from external media.
+      </p>
+
+      <h3>How Encryption Works on Apple Silicon vs Intel</h3>
+      <p>
+        The behaviour of FileVault differs meaningfully between architectures:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Platform</th><th>Storage encryption state</th><th>What FileVault adds</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Apple Silicon</strong></td>
+              <td>All data is always encrypted at the hardware level (Data Protection)</td>
+              <td>Requires user credentials at boot; protects the encryption key with your login password</td>
+            </tr>
+            <tr>
+              <td><strong>Intel + T2</strong></td>
+              <td>SSD data is encrypted by the T2 chip at all times</td>
+              <td>Requires pre-boot authentication; the T2 key is protected by your login password</td>
+            </tr>
+            <tr>
+              <td><strong>Intel without T2</strong></td>
+              <td>Data is stored unencrypted until FileVault is enabled</td>
+              <td>Full software encryption of the volume — most impactful change</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        On Apple Silicon, FileVault's most important effect is requiring a password (or
+        Touch ID) before the system boots at all — without it, the keys derived from the
+        Secure Enclave cannot be unwrapped, and the system remains fully encrypted and
+        inaccessible.
+      </p>
+
+      <h3>Recovery Keys</h3>
+      <p>
+        FileVault requires a recovery mechanism in case the user's password is lost or the
+        account becomes inaccessible. macOS offers two types:
+      </p>
+      <dl>
+        <dt>Personal recovery key</dt>
+        <dd>A 24-character random key generated during setup. You can optionally store it
+        with Apple (via your Apple ID) or keep it yourself. If you use it, Apple can help
+        you recover access if you forget your password.</dd>
+
+        <dt>Institutional recovery key</dt>
+        <dd>Used in enterprise environments. The organisation holds a master recovery key
+        (or a key certificate) that can unlock any device. With Microsoft Intune, the
+        per-device personal recovery key is escrowed to Intune automatically and can be
+        retrieved by IT from the Intune portal — see Chapter 5.</dd>
+      </dl>
+
+      <h3>Enabling and Checking FileVault</h3>
+      <p>
+        Enable FileVault at: <strong>System Settings → Privacy &amp; Security → FileVault</strong>.
+      </p>
+      <p>Check the current status from Terminal:</p>
+      <pre><code># Current FileVault status
+fdesetup status
+
+# List FileVault users (those who can unlock at boot)
+sudo fdesetup list</code></pre>
+
+      <div class="callout tip">
+        <div class="callout-icon">💡</div>
+        <div class="callout-body">
+          <div class="callout-title">FileVault deferred enablement via MDM</div>
+          <p>Organisations can configure FileVault to enable automatically at the user's
+          next login, without requiring IT to be physically present. The key is escrowed
+          to the MDM before the user even sees the recovery key — guaranteeing institutional
+          access from day one. This is the recommended enterprise deployment pattern.</p>
+        </div>
+      </div>
+
+      <div class="callout warning">
+        <div class="callout-icon">⚠️</div>
+        <div class="callout-body">
+          <div class="callout-title">Encryption is useless if the Mac is left unlocked</div>
+          <p>FileVault protects data when the device is off or at the login screen.
+          Once a user has logged in and the volume is unlocked, encryption offers no
+          protection against someone with physical or remote access to the running system.
+          Always configure an appropriate screen lock timeout.</p>
+        </div>
+      </div>
+
+      <!-- ── Firewall ───────────────────────────────────── -->
+      <h2>The macOS Firewall</h2>
+      <p>
+        macOS includes two distinct firewall mechanisms. Understanding the difference
+        matters when choosing what to configure.
+      </p>
+
+      <h3>Application Layer Firewall (ALF)</h3>
+      <p>
+        The ALF is the firewall exposed in System Settings. Unlike a traditional port-based
+        firewall, it operates at the application level: it controls which
+        <em>applications</em> are allowed to accept incoming network connections, rather
+        than which ports are open. This is a useful model because it ties network access
+        to code identity — an app must be signed to receive a persistent allow rule.
+      </p>
+      <p>Enable it at: <strong>System Settings → Network → Firewall</strong>.</p>
+      <p>Key options include:</p>
+      <ul>
+        <li><strong>Block all incoming connections</strong> — allows only established outbound-initiated connections. Useful on untrusted networks.</li>
+        <li><strong>Automatically allow built-in software</strong> — Apple-signed apps like Messages and FaceTime can receive connections without prompting.</li>
+        <li><strong>Automatically allow downloaded signed software</strong> — apps with a valid Developer ID certificate receive incoming connections automatically.</li>
+        <li><strong>Enable stealth mode</strong> — the Mac does not respond to ICMP ping requests or connection attempts on closed ports, making it less visible to network scans.</li>
+      </ul>
+      <pre><code># Check ALF status via command line
+/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate
+
+# Enable the firewall
+sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on
+
+# Enable stealth mode
+sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode on</code></pre>
+
+      <h3>Packet Filter (pf)</h3>
+      <p>
+        macOS also includes <strong>pf</strong> (Packet Filter), inherited from BSD. This
+        is a low-level, stateful packet filter that can enforce rules based on IP address,
+        port, protocol and interface — similar to iptables on Linux. It is not enabled
+        by default and requires command-line configuration via <code>/etc/pf.conf</code>.
+        pf is relevant for advanced scenarios such as enforcing outbound connection
+        policies, creating per-interface rules, or building a Mac into a network routing role.
+      </p>
+      <pre><code># Check pf status
+sudo pfctl -s info
+
+# Enable pf and load rules from /etc/pf.conf
+sudo pfctl -e -f /etc/pf.conf</code></pre>
+
+      <div class="callout info">
+        <div class="callout-icon">ℹ️</div>
+        <div class="callout-body">
+          <div class="callout-title">The ALF does not control outbound traffic</div>
+          <p>The Application Layer Firewall only controls <em>incoming</em> connections.
+          It does not restrict applications from making outbound connections. For outbound
+          filtering, you need either pf rules, a VPN with split tunnelling policies, or a
+          third-party tool such as Little Snitch or the network protection capability in
+          Microsoft Defender for Endpoint.</p>
+        </div>
+      </div>
+
+      <!-- ── Software Updates ───────────────────────────── -->
+      <h2>Automatic Software Updates</h2>
+      <p>
+        Keeping macOS and its applications up to date is one of the highest-value security
+        actions you can take. The majority of malware and attacker techniques targeting
+        macOS rely on known vulnerabilities in the OS or installed applications — vulnerabilities
+        that Apple often patches within days of discovery.
+      </p>
+      <p>
+        macOS separates updates into several categories, each with its own update channel:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Update type</th><th>What it covers</th><th>Recommended setting</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>macOS updates</td>
+              <td>Full OS version upgrades and security patches</td>
+              <td>Install automatically (or next working day in enterprise)</td>
+            </tr>
+            <tr>
+              <td>Security responses &amp; system files</td>
+              <td>Rapid Security Responses (RSRs) — targeted patches delivered between full updates</td>
+              <td>Install automatically — these address active exploits</td>
+            </tr>
+            <tr>
+              <td>App Store app updates</td>
+              <td>Updates to apps installed from the Mac App Store</td>
+              <td>Install automatically</td>
+            </tr>
+            <tr>
+              <td>XProtect/MRT updates</td>
+              <td>Malware signature updates (separate from all the above)</td>
+              <td>Always automatic — no user choice required</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Configure in: <strong>System Settings → General → Software Update → Automatic Updates</strong>.</p>
+      <p>From the command line:</p>
+      <pre><code># List available updates
+softwareupdate --list
+
+# Install all available updates
+sudo softwareupdate --install --all
+
+# Install only security updates
+sudo softwareupdate --install --recommended</code></pre>
+
+      <h3>Rapid Security Responses (RSRs)</h3>
+      <p>
+        Introduced in macOS Ventura 13.2, <strong>Rapid Security Responses</strong> allow
+        Apple to deliver targeted security patches outside the normal update cycle —
+        sometimes within hours of a zero-day being identified. RSRs appear as a small
+        additional version suffix (e.g., <em>macOS 14.3.1 (a)</em>) and can be applied
+        without a full OS restart in many cases. In enterprise environments, RSRs can be
+        deferred for a short period via MDM, but should generally be deployed promptly.
+      </p>
+
+      <div class="callout danger">
+        <div class="callout-icon">🚨</div>
+        <div class="callout-body">
+          <div class="callout-title">Patch lag is the most common path to compromise</div>
+          <p>Organisations that defer macOS updates by more than 30 days significantly
+          increase the window during which known vulnerabilities are exploitable. Establish
+          a patch management policy with defined timelines — for example, critical security
+          patches within 7 days, standard updates within 21 days.</p>
+        </div>
+      </div>
+
+      <!-- ── Keychain & Passwords ───────────────────────── -->
+      <h2>Keychain and the Passwords App</h2>
+
+      <h3>Keychain</h3>
+      <p>
+        The <strong>macOS Keychain</strong> is the system's secure credential store. It
+        holds passwords, cryptographic keys, certificates, and other secrets in an
+        encrypted database. Access to any item in the Keychain is controlled by an
+        access control list — your login password unlocks the default login keychain
+        when you sign in, and apps must request permission to access individual items.
+      </p>
+      <p>
+        There are multiple keychains on a typical Mac:
+      </p>
+      <ul>
+        <li><strong>Login keychain</strong> — unlocked by your account password at login; stores most app passwords</li>
+        <li><strong>Local Items keychain</strong> — protected by the Secure Enclave on Apple Silicon; more strongly protected than the login keychain</li>
+        <li><strong>System keychain</strong> — holds certificates and keys used by system processes; requires root to access</li>
+        <li><strong>iCloud Keychain</strong> — syncs credentials across your Apple devices via iCloud</li>
+      </ul>
+      <p>Inspect Keychain contents via <strong>Keychain Access.app</strong> in /Applications/Utilities/.</p>
+
+      <h3>The Passwords App</h3>
+      <p>
+        macOS Sequoia (15) introduced a standalone <strong>Passwords</strong> app, bringing
+        the credential management functionality previously embedded in System Settings and
+        Safari to a dedicated application. The Passwords app can:
+      </p>
+      <ul>
+        <li>Store and autofill passwords, passkeys, and verification codes</li>
+        <li>Generate strong passwords</li>
+        <li>Alert you to leaked, weak, or reused passwords</li>
+        <li>Sync credentials via iCloud Keychain across iPhone, iPad and Mac</li>
+        <li>Share passwords with trusted contacts via iCloud</li>
+      </ul>
+
+      <!-- ── Touch ID / Passkeys ────────────────────────── -->
+      <h2>Touch ID and Passkeys</h2>
+
+      <h3>Touch ID</h3>
+      <p>
+        Touch ID on Mac uses the Secure Enclave (or T2 chip) to store a mathematical
+        representation of your fingerprint. The raw fingerprint image is never stored
+        anywhere — only a hash that cannot be reverse-engineered to reconstruct your
+        fingerprint. Touch ID is used to:
+      </p>
+      <ul>
+        <li>Unlock the screen after sleep</li>
+        <li>Authenticate purchases in the App Store and Apple Pay</li>
+        <li>Autofill passwords in Safari and other apps</li>
+        <li>Authenticate <code>sudo</code> in Terminal (when configured)</li>
+      </ul>
+      <p>Configuring <code>sudo</code> to accept Touch ID on personal machines can improve both
+      security (less password exposure) and convenience. Add the following line to the top of
+      <code>/etc/pam.d/sudo_local</code> (create the file if it does not exist):</p>
+      <pre><code>auth       sufficient     pam_tid.so</code></pre>
+
+      <h3>Passkeys</h3>
+      <p>
+        <strong>Passkeys</strong> are the successor to passwords for website and app
+        authentication, based on the WebAuthn/FIDO2 standard. Instead of a shared secret
+        (a password) that a server stores, passkeys use public-key cryptography: your device
+        holds a private key, and the service holds the corresponding public key. Authentication
+        proves possession of the private key using Touch ID or Face ID — the key never
+        leaves your device.
+      </p>
+      <p>
+        Passkeys are significantly more secure than passwords:
+      </p>
+      <ul>
+        <li>They cannot be phished — the key is tied cryptographically to the specific website</li>
+        <li>There is no password database on the server side that can be breached</li>
+        <li>They are resistant to credential stuffing and brute force</li>
+        <li>They sync via iCloud Keychain across Apple devices, making them practical</li>
+      </ul>
+
+      <div class="callout tip">
+        <div class="callout-icon">💡</div>
+        <div class="callout-body">
+          <div class="callout-title">Adopt passkeys wherever possible</div>
+          <p>An increasing number of services — Apple, Google, Microsoft, GitHub, and many
+          others — now support passkeys. When given the option to create a passkey instead
+          of (or in addition to) a password, choose the passkey.</p>
+        </div>
+      </div>
+
+      <!-- ── Privacy Controls ────────────────────────────── -->
+      <h2>Privacy &amp; Security Controls</h2>
+      <p>
+        <strong>System Settings → Privacy &amp; Security</strong> is the user-facing
+        control panel for macOS's TCC framework (described in Chapter 1). This is where
+        you review and manage which applications have been granted access to sensitive
+        resources, and where you can revoke permissions that no longer seem necessary.
+      </p>
+      <p>
+        Good hygiene in this panel includes:
+      </p>
+      <ul>
+        <li>Periodically reviewing <strong>Full Disk Access</strong> — this is the most powerful permission; only security tools and backup software should need it</li>
+        <li>Checking <strong>Screen Recording</strong> — any app listed here can capture your screen continuously</li>
+        <li>Reviewing <strong>Camera</strong> and <strong>Microphone</strong> — remove any app that does not have an obvious need</li>
+        <li>Auditing <strong>Accessibility</strong> — accessibility access allows control of the Mac via APIs and is a common privilege-escalation target for malware</li>
+        <li>Checking <strong>Login Items</strong> (System Settings → General → Login Items &amp; Extensions) — review what launches at startup</li>
+      </ul>
+
+      <div class="callout warning">
+        <div class="callout-icon">⚠️</div>
+        <div class="callout-body">
+          <div class="callout-title">Treat Accessibility and Full Disk Access as high-value permissions</div>
+          <p>Malware frequently attempts to request Accessibility access through social
+          engineering (e.g. "to enable this feature, you must grant accessibility access
+          in System Preferences"). Legitimate software rarely needs to ask users to do this
+          manually — it is typically pre-configured by an administrator or by the software's
+          installer. Be suspicious of any unexpected prompt for these permissions.</p>
+        </div>
+      </div>
+
+      <!-- ── Find My ──────────────────────────────────────── -->
+      <h2>Find My Mac</h2>
+      <p>
+        <strong>Find My</strong> allows you to locate a lost or stolen Mac on a map,
+        remotely lock it with a custom message, or remotely erase all data. On Apple Silicon
+        and T2 Macs, an erase via Find My removes the encryption keys from the Secure
+        Enclave, rendering the data permanently inaccessible — even if the device is
+        subsequently recovered by the attacker.
+      </p>
+      <p>
+        Find My works over the Find My Network (Bluetooth-based crowd-sourced location)
+        even when the Mac is offline, on a different network, or has been wiped.
+      </p>
+      <p>Enable at: <strong>System Settings → [Your Name] → Find My → Find My Mac</strong>.</p>
+
+      <div class="callout info">
+        <div class="callout-icon">ℹ️</div>
+        <div class="callout-body">
+          <div class="callout-title">Find My and Activation Lock</div>
+          <p>Enabling Find My also activates <strong>Activation Lock</strong>. If the Mac
+          is erased and someone tries to set it up, they are required to enter the Apple ID
+          and password of the original owner. This makes stolen Macs significantly less
+          valuable. In enterprise environments, Activation Lock can be managed through
+          Apple Business Manager to prevent it from blocking IT-initiated resets.</p>
+        </div>
+      </div>
+
+      <!-- ── Summary ────────────────────────────────────── -->
+      <h2>Security Posture Baseline</h2>
+      <p>
+        A Mac with the following settings enabled has a meaningfully stronger security
+        baseline than one left with defaults:
+      </p>
+      <ul>
+        <li>FileVault on</li>
+        <li>Application Layer Firewall on, with stealth mode enabled</li>
+        <li>Automatic updates enabled for all categories including security responses</li>
+        <li>A strong login password (or passkey where supported)</li>
+        <li>Touch ID configured</li>
+        <li>Find My Mac enabled</li>
+        <li>Privacy permissions reviewed and trimmed to the minimum necessary</li>
+        <li>Login items reviewed for unexpected entries</li>
+      </ul>
+      <p>
+        Chapter 3 builds on this foundation with practical guidance for personal device
+        hardening — account structure, network security, browser safety, and backup.
+      </p>
+
+      <div id="chapterNav"></div>
+    </div><!-- /content -->
+  </main>
+</div>
+
+<script src="nav.js"></script>
+</body>
+</html>

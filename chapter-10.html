@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ch 10: Checklists & Reference | Modern macOS Security</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <button class="icon-btn" onclick="toggleSidebar()" title="Toggle navigation">
+    <svg width="17" height="13" viewBox="0 0 17 13" fill="none">
+      <rect width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="5.6" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="11.2" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+    </svg>
+  </button>
+  <span class="topbar-title">Modern macOS Security</span>
+  <div class="topbar-spacer"></div>
+  <button class="theme-btn" onclick="toggleTheme()">
+    <span id="themeIcon">🌙</span>
+    <span id="themeLbl">Dark mode</span>
+  </button>
+</div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+
+  <main class="main">
+    <div class="read-progress"><div class="read-progress-fill" id="progressFill"></div></div>
+
+    <div class="content">
+
+      <div class="chapter-eyebrow">Chapter 10</div>
+      <h1>Checklists &amp; Reference</h1>
+      <p class="chapter-intro">
+        Practical, actionable checklists for personal users, BYOD employees, and IT
+        administrators — plus a quick-reference command sheet for macOS security
+        investigation. Check items off as you complete them; your progress is saved
+        in the browser.
+      </p>
+
+      <div class="callout info">
+        <div class="callout-icon">ℹ️</div>
+        <div class="callout-body">
+          <div class="callout-title">Your progress is saved</div>
+          <p>Checked items are stored locally in your browser. Your progress persists
+          across page loads and sessions on this device. Use the checklists as living
+          documents — return to them whenever you set up a new Mac or review your
+          security posture.</p>
+        </div>
+      </div>
+
+      <!-- ── Personal Checklist ─────────────────────────── -->
+      <h2>Personal Security Checklist</h2>
+      <p>For home users and anyone managing their own Mac.</p>
+
+      <h3>Encryption &amp; Lock Screen</h3>
+      <ul class="checklist">
+        <li><div class="check-box" data-key="p01"></div><span><strong>FileVault is enabled</strong> — System Settings → Privacy &amp; Security → FileVault</span></li>
+        <li><div class="check-box" data-key="p02"></div><span><strong>Recovery key is saved securely</strong> — written down and stored offline, or escrowed to Apple ID</span></li>
+        <li><div class="check-box" data-key="p03"></div><span><strong>Screen lock requires password immediately</strong> — System Settings → Lock Screen → Require Password: Immediately</span></li>
+        <li><div class="check-box" data-key="p04"></div><span><strong>Screen saver activates within 5–10 minutes</strong> — System Settings → Lock Screen → Start Screen Saver</span></li>
+      </ul>
+
+      <h3>Authentication</h3>
+      <ul class="checklist">
+        <li><div class="check-box" data-key="p05"></div><span><strong>Login password is strong and unique</strong> — at least 12 characters, not used on any other service</span></li>
+        <li><div class="check-box" data-key="p06"></div><span><strong>Touch ID is configured</strong> — System Settings → Touch ID &amp; Password</span></li>
+        <li><div class="check-box" data-key="p07"></div><span><strong>Password manager in use</strong> — all accounts have unique, random passwords</span></li>
+        <li><div class="check-box" data-key="p08"></div><span><strong>2FA enabled on Apple ID</strong> — Apple ID → Password and Security → Two-Factor Authentication</span></li>
+        <li><div class="check-box" data-key="p09"></div><span><strong>2FA enabled on email and financial accounts</strong> — prefer authenticator app or hardware key over SMS</span></li>
+        <li><div class="check-box" data-key="p10"></div><span><strong>Passkeys used where available</strong> — enabled for Apple, Google, and other supporting services</span></li>
+      </ul>
+
+      <h3>System &amp; Network</h3>
+      <ul class="checklist">
+        <li><div class="check-box" data-key="p11"></div><span><strong>Firewall is on</strong> — System Settings → Network → Firewall → On</span></li>
+        <li><div class="check-box" data-key="p12"></div><span><strong>Stealth mode enabled</strong> — Firewall → Options → Enable Stealth Mode</span></li>
+        <li><div class="check-box" data-key="p13"></div><span><strong>Automatic updates enabled</strong> — System Settings → General → Software Update → Automatic Updates (all on)</span></li>
+        <li><div class="check-box" data-key="p14"></div><span><strong>Private Wi-Fi Address enabled</strong> — System Settings → Wi-Fi → ⓘ next to each network</span></li>
+        <li><div class="check-box" data-key="p15"></div><span><strong>VPN in use on public Wi-Fi</strong> — trusted commercial VPN or personal configuration</span></li>
+        <li><div class="check-box" data-key="p16"></div><span><strong>Home router uses WPA3 or WPA2</strong> — open/WEP networks are insecure</span></li>
+        <li><div class="check-box" data-key="p17"></div><span><strong>Router default admin password changed</strong> — unique password, not the factory default</span></li>
+      </ul>
+
+      <h3>Account &amp; Privacy</h3>
+      <ul class="checklist">
+        <li><div class="check-box" data-key="p18"></div><span><strong>Standard user account used for daily work</strong> — separate admin account for system changes</span></li>
+        <li><div class="check-box" data-key="p19"></div><span><strong>Guest account disabled</strong> — System Settings → Users &amp; Groups → Guest User</span></li>
+        <li><div class="check-box" data-key="p20"></div><span><strong>Full Disk Access list reviewed</strong> — only backup and security software should be listed</span></li>
+        <li><div class="check-box" data-key="p21"></div><span><strong>Accessibility access list reviewed</strong> — remove any app you don't recognise</span></li>
+        <li><div class="check-box" data-key="p22"></div><span><strong>Camera and Microphone access reviewed</strong> — revoke access for apps that don't clearly need it</span></li>
+        <li><div class="check-box" data-key="p23"></div><span><strong>Login Items reviewed</strong> — System Settings → General → Login Items — no unexpected entries</span></li>
+        <li><div class="check-box" data-key="p24"></div><span><strong>Find My Mac enabled</strong> — System Settings → [Apple ID] → Find My</span></li>
+      </ul>
+
+      <h3>Backup</h3>
+      <ul class="checklist">
+        <li><div class="check-box" data-key="p25"></div><span><strong>Time Machine configured and running</strong> — System Settings → General → Time Machine</span></li>
+        <li><div class="check-box" data-key="p26"></div><span><strong>Time Machine backup is encrypted</strong> — Time Machine → Options → Encrypt Backup</span></li>
+        <li><div class="check-box" data-key="p27"></div><span><strong>Offsite/cloud backup in place</strong> — iCloud Drive, Backblaze, or equivalent</span></li>
+        <li><div class="check-box" data-key="p28"></div><span><strong>Backup restore tested in the last 6 months</strong> — successfully restored at least one folder</span></li>
+      </ul>
+
+      <hr>
+
+      <!-- ── BYOD Checklist ──────────────────────────────── -->
+      <h2>BYOD User Checklist</h2>
+      <p>For employees using a personal Mac for work.</p>
+
+      <h3>Before Enrolling</h3>
+      <ul class="checklist">
+        <li><div class="check-box" data-key="b01"></div><span><strong>Read the BYOD policy</strong> — understand what IT can and cannot see and do on your device</span></li>
+        <li><div class="check-box" data-key="b02"></div><span><strong>Current backup taken</strong> — Time Machine backup completed before enrolling</span></li>
+        <li><div class="check-box" data-key="b03"></div><span><strong>Understood remote wipe implications</strong> — full device wipe is possible; backup is essential</span></li>
+        <li><div class="check-box" data-key="b04"></div><span><strong>All personal checklists above completed</strong> — comply with personal security baseline first</span></li>
+      </ul>
+
+      <h3>Enrollment &amp; Setup</h3>
+      <ul class="checklist">
+        <li><div class="check-box" data-key="b05"></div><span><strong>Company Portal app installed from Mac App Store</strong></span></li>
+        <li><div class="check-box" data-key="b06"></div><span><strong>Enrolled using work account</strong> — not personal Apple ID</span></li>
+        <li><div class="check-box" data-key="b07"></div><span><strong>Compliance status is green in Company Portal</strong> — all policy requirements met</span></li>
+        <li><div class="check-box" data-key="b08"></div><span><strong>Any root CAs installed by MDM noted</strong> — understand if corporate TLS inspection is active</span></li>
+      </ul>
+
+      <h3>Ongoing Use</h3>
+      <ul class="checklist">
+        <li><div class="check-box" data-key="b09"></div><span><strong>Work email uses Outlook, not personal Apple Mail</strong> — keeps work data managed separately</span></li>
+        <li><div class="check-box" data-key="b10"></div><span><strong>Separate browser profile for work use</strong> — work cookies and passwords kept separate from personal</span></li>
+        <li><div class="check-box" data-key="b11"></div><span><strong>Work files stored in OneDrive/SharePoint</strong> — not in personal iCloud Drive</span></li>
+        <li><div class="check-box" data-key="b12"></div><span><strong>Work credentials not saved in personal password manager</strong></span></li>
+        <li><div class="check-box" data-key="b13"></div><span><strong>Device kept at minimum required macOS version</strong> — check Company Portal for compliance status</span></li>
+      </ul>
+
+      <h3>Leaving the Organisation</h3>
+      <ul class="checklist">
+        <li><div class="check-box" data-key="b14"></div><span><strong>All confidential work data returned to corporate systems</strong> — nothing retained locally that you are not entitled to keep</span></li>
+        <li><div class="check-box" data-key="b15"></div><span><strong>MDM profile removal confirmed</strong> — System Settings → Privacy &amp; Security → Profiles</span></li>
+        <li><div class="check-box" data-key="b16"></div><span><strong>Corporate email account removed from Mac</strong> — and any locally cached data cleared</span></li>
+        <li><div class="check-box" data-key="b17"></div><span><strong>Corporate VPN profile removed</strong></span></li>
+        <li><div class="check-box" data-key="b18"></div><span><strong>Browser work profile cleared</strong> — remove saved work passwords and cookies from work browser profile</span></li>
+      </ul>
+
+      <hr>
+
+      <!-- ── IT Admin Checklist ──────────────────────────── -->
+      <h2>IT Administrator Checklist</h2>
+      <p>For IT and security teams managing a Mac fleet with Intune and MDE.</p>
+
+      <h3>Foundation</h3>
+      <ul class="checklist">
+        <li><div class="check-box" data-key="a01"></div><span><strong>Apple Business Manager configured</strong> — linked to Intune with MDM server token</span></li>
+        <li><div class="check-box" data-key="a02"></div><span><strong>Apple Push Certificate valid and not expiring</strong> — renew annually, same Apple ID</span></li>
+        <li><div class="check-box" data-key="a03"></div><span><strong>Corporate Macs purchased through ABM-authorised reseller</strong></span></li>
+        <li><div class="check-box" data-key="a04"></div><span><strong>ADE enrollment profile configured in Intune</strong> — with appropriate setup assistant settings</span></li>
+      </ul>
+
+      <h3>Configuration Profiles</h3>
+      <ul class="checklist">
+        <li><div class="check-box" data-key="a05"></div><span><strong>Password policy profile deployed</strong> — minimum 12 chars, complexity, 5-attempt lockout</span></li>
+        <li><div class="check-box" data-key="a06"></div><span><strong>FileVault profile with key escrow deployed</strong> — personal key escrowed to Intune on all devices</span></li>
+        <li><div class="check-box" data-key="a07"></div><span><strong>Software Update profile enforcing minimum OS version</strong></span></li>
+        <li><div class="check-box" data-key="a08"></div><span><strong>Firewall and Endpoint Protection profile deployed</strong> — ALF on, stealth mode on, Gatekeeper enforced</span></li>
+        <li><div class="check-box" data-key="a09"></div><span><strong>PPPC profile for MDE Full Disk Access deployed</strong></span></li>
+        <li><div class="check-box" data-key="a10"></div><span><strong>System Extension profile for MDE deployed</strong></span></li>
+        <li><div class="check-box" data-key="a11"></div><span><strong>Network Filter profile for MDE deployed</strong></span></li>
+        <li><div class="check-box" data-key="a12"></div><span><strong>Screen lock profile enforcing 5-minute timeout and immediate password</strong></span></li>
+      </ul>
+
+      <h3>Security Software</h3>
+      <ul class="checklist">
+        <li><div class="check-box" data-key="a13"></div><span><strong>MDE deployed to all managed Macs</strong> — visible and active in Microsoft 365 Defender portal</span></li>
+        <li><div class="check-box" data-key="a14"></div><span><strong>All devices showing sensor active in Defender portal</strong> — no inactive or misconfigured sensors</span></li>
+        <li><div class="check-box" data-key="a15"></div><span><strong>MDE definitions up to date on all devices</strong> — monitor via TVM</span></li>
+        <li><div class="check-box" data-key="a16"></div><span><strong>Network protection set to block mode</strong> — not audit mode</span></li>
+        <li><div class="check-box" data-key="a17"></div><span><strong>MDE alert notifications configured</strong> — security team receives alerts promptly</span></li>
+      </ul>
+
+      <h3>Compliance &amp; Access Control</h3>
+      <ul class="checklist">
+        <li><div class="check-box" data-key="a18"></div><span><strong>macOS compliance policy defined and assigned</strong> — covering OS version, FileVault, password, MDE risk</span></li>
+        <li><div class="check-box" data-key="a19"></div><span><strong>Conditional Access policy enforcing device compliance</strong> — non-compliant devices cannot access M365</span></li>
+        <li><div class="check-box" data-key="a20"></div><span><strong>End users running as Standard Users, not Admins</strong></span></li>
+        <li><div class="check-box" data-key="a21"></div><span><strong>No unused local admin accounts on devices</strong></span></li>
+      </ul>
+
+      <h3>Ongoing Operations</h3>
+      <ul class="checklist">
+        <li><div class="check-box" data-key="a22"></div><span><strong>Weekly compliance dashboard review</strong> — identify and chase non-compliant devices</span></li>
+        <li><div class="check-box" data-key="a23"></div><span><strong>Monthly Defender portal review</strong> — open alerts, inactive sensors, high TVM risk</span></li>
+        <li><div class="check-box" data-key="a24"></div><span><strong>Apple Push Certificate renewal calendared</strong> — never let it expire</span></li>
+        <li><div class="check-box" data-key="a25"></div><span><strong>Patch management SLA documented and tracked</strong> — critical patches within 7 days</span></li>
+        <li><div class="check-box" data-key="a26"></div><span><strong>Offboarding procedure documented and tested</strong> — remote wipe triggers immediately on employee departure</span></li>
+        <li><div class="check-box" data-key="a27"></div><span><strong>Incident response runbook exists for Mac incidents</strong> — including MDE isolation and log collection steps</span></li>
+        <li><div class="check-box" data-key="a28"></div><span><strong>FileVault recovery keys accessible to IT</strong> — and rotation tested</span></li>
+      </ul>
+
+      <hr>
+
+      <!-- ── Quick Reference Commands ───────────────────── -->
+      <h2>Quick Reference: macOS Security Commands</h2>
+
+      <h3>System Status</h3>
+      <pre><code># SIP status
+csrutil status
+
+# Gatekeeper status
+spctl --status
+
+# FileVault status
+fdesetup status
+
+# Firewall status
+/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate
+
+# Check macOS version
+sw_vers
+
+# List all users
+dscl . list /Users | grep -v '^_'</code></pre>
+
+      <h3>MDE Health</h3>
+      <pre><code># Overall MDE health
+mdatp health
+
+# Real-time protection
+mdatp health --field real_time_protection_enabled
+
+# Definitions version and age
+mdatp health --field definitions_version
+mdatp health --field definitions_updated
+
+# Scan a file or folder
+mdatp scan custom --path ~/Downloads
+
+# List threats
+mdatp threat list
+
+# MDE version
+mdatp version</code></pre>
+
+      <h3>Unified Log Queries</h3>
+      <pre><code># TCC permission events (camera, mic, disk access requests)
+log show --predicate 'subsystem == "com.apple.TCC"' --last 2h
+
+# Gatekeeper decisions
+log show --predicate 'subsystem == "com.apple.syspolicy"' --last 24h
+
+# sudo usage (privilege escalation)
+log show --predicate 'process == "sudo"' --last 24h --info
+
+# MDM activity (Intune check-ins)
+log show --predicate 'subsystem == "com.apple.ManagedClient"' --last 4h
+
+# SSH logins
+log show --predicate 'process == "sshd"' --last 24h
+
+# Export log archive (for IR)
+log collect --output ~/Desktop/ir_logs.logarchive --last 7d</code></pre>
+
+      <h3>Persistence Investigation</h3>
+      <pre><code># List user LaunchAgents
+ls -la ~/Library/LaunchAgents/
+
+# List system LaunchAgents and LaunchDaemons
+ls -la /Library/LaunchAgents/
+ls -la /Library/LaunchDaemons/
+
+# Check a plist for suspicious content
+plutil -p ~/Library/LaunchAgents/suspicious.plist
+
+# List login items (scripted)
+osascript -e 'tell application "System Events" to get the name of every login item'
+
+# Check cron jobs
+crontab -l
+
+# Check extended attributes on a file (quarantine flag)
+xattr -l ~/Downloads/SuspiciousFile.dmg</code></pre>
+
+      <h3>Network Investigation</h3>
+      <pre><code># All established TCP connections with process names
+lsof -i -nP | grep ESTABLISHED
+
+# All listening ports
+sudo lsof -nP -iTCP -sTCP:LISTEN
+
+# DNS resolution check
+nslookup suspicious-domain.example.com
+
+# Routing table
+netstat -rn</code></pre>
+
+      <h3>Process Investigation</h3>
+      <pre><code># All running processes (full detail)
+ps aux
+
+# Process tree
+pstree -w
+
+# Verify code signature on a binary
+codesign -dv --verbose=4 /path/to/binary
+
+# Check entitlements
+codesign -d --entitlements :- /path/to/binary
+
+# Find recently modified files
+find ~/Library -newer /tmp -type f 2>/dev/null | head -50</code></pre>
+
+      <!-- ── Key File Paths ──────────────────────────────── -->
+      <h2>Key Security File Paths</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Path</th><th>Significance</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>~/Library/LaunchAgents/</code></td><td>Per-user LaunchAgents — common malware persistence location</td></tr>
+            <tr><td><code>/Library/LaunchAgents/</code></td><td>All-users LaunchAgents</td></tr>
+            <tr><td><code>/Library/LaunchDaemons/</code></td><td>System LaunchDaemons (run as root)</td></tr>
+            <tr><td><code>~/Library/Application Support/com.apple.TCC/TCC.db</code></td><td>Per-user TCC permissions database</td></tr>
+            <tr><td><code>/Library/Application Support/com.apple.TCC/TCC.db</code></td><td>System-wide TCC permissions database</td></tr>
+            <tr><td><code>/var/db/diagnostics/</code></td><td>Unified Log archive storage</td></tr>
+            <tr><td><code>/var/db/uuidtext/</code></td><td>ULS message format strings</td></tr>
+            <tr><td><code>/Library/Managed Preferences/</code></td><td>MDM-deployed configuration profiles (plist format)</td></tr>
+            <tr><td><code>/Library/Preferences/com.apple.SoftwareUpdate.plist</code></td><td>Software update configuration</td></tr>
+            <tr><td><code>/etc/pf.conf</code></td><td>Packet filter (pf) firewall rules</td></tr>
+            <tr><td><code>/private/var/log/</code></td><td>Traditional syslog-style logs (install.log, system.log)</td></tr>
+            <tr><td><code>~/.zshrc</code>, <code>~/.bash_profile</code></td><td>Shell startup files — check for malicious additions</td></tr>
+            <tr><td><code>/etc/periodic/</code></td><td>Periodic maintenance scripts (daily, weekly, monthly)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ── Useful Resources ────────────────────────────── -->
+      <h2>Useful Resources</h2>
+      <dl>
+        <dt>Apple Platform Security Guide</dt>
+        <dd>Apple's comprehensive documentation of the security architecture of all Apple platforms — the authoritative reference for how macOS security works under the hood. Available at <code>support.apple.com/guide/security</code>.</dd>
+
+        <dt>CIS macOS Benchmark</dt>
+        <dd>The Center for Internet Security benchmark for macOS hardening. Available (free with registration) at <code>cisecurity.org/benchmark/apple_os</code>.</dd>
+
+        <dt>macOS Security Compliance Project (mSCP)</dt>
+        <dd>NIST-hosted framework for generating compliance scripts and Intune profiles from security guidance. <code>github.com/usnistgov/macos_security</code></dd>
+
+        <dt>Objective-See</dt>
+        <dd>Patrick Wardle's site with free macOS security tools (BlockBlock, KnockKnock, LuLu, ReiKey) and deep technical analysis of macOS malware. <code>objective-see.org</code></dd>
+
+        <dt>Microsoft 365 Defender Portal</dt>
+        <dd>Security operations centre for MDE alerts, device inventory, advanced hunting, and incident management. <code>security.microsoft.com</code></dd>
+
+        <dt>Microsoft Intune Portal</dt>
+        <dd>Device management, compliance, configuration profiles, and app deployment. <code>intune.microsoft.com</code></dd>
+
+        <dt>Apple Business Manager</dt>
+        <dd>Device purchasing, ABM linking, MDM server assignment. <code>business.apple.com</code></dd>
+      </dl>
+
+      <div class="callout tip">
+        <div class="callout-icon">💡</div>
+        <div class="callout-body">
+          <div class="callout-title">Security is a journey, not a destination</div>
+          <p>Return to these checklists when you set up a new Mac, when you onboard a new
+          employee, or when you're reviewing your security posture after an incident or
+          policy change. The threat landscape evolves; your controls should too.</p>
+        </div>
+      </div>
+
+      <div id="chapterNav"></div>
+    </div><!-- /content -->
+  </main>
+</div>
+
+<script src="nav.js"></script>
+</body>
+</html>

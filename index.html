@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Modern macOS Security — A Complete Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <button class="icon-btn" onclick="toggleSidebar()" title="Toggle navigation">
+    <svg width="17" height="13" viewBox="0 0 17 13" fill="none">
+      <rect width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="5.6" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="11.2" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+    </svg>
+  </button>
+  <span class="topbar-title">Modern macOS Security</span>
+  <div class="topbar-spacer"></div>
+  <button class="theme-btn" onclick="toggleTheme()">
+    <span id="themeIcon">🌙</span>
+    <span id="themeLbl">Dark mode</span>
+  </button>
+</div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+
+  <main class="main">
+    <div class="read-progress"><div class="read-progress-fill" id="progressFill"></div></div>
+
+    <div class="content">
+
+      <div class="chapter-eyebrow">Modern macOS Security</div>
+      <h1>A Complete Guide to macOS Security</h1>
+      <p class="chapter-intro">
+        From a fresh personal Mac to a fully managed enterprise fleet — this guide walks through
+        every layer of macOS security, covering the built-in platform protections, practical
+        personal hardening, BYOD policies, Microsoft Intune, Microsoft Defender for Endpoint,
+        the full device lifecycle, and advanced detection and response techniques.
+      </p>
+
+      <h2>About This Guide</h2>
+      <p>
+        macOS has long carried a reputation for being inherently secure — and while Apple has built
+        genuinely strong security technology into the platform, no operating system is immune to
+        misconfiguration, user error, or determined attackers. Today, Macs are increasingly found
+        in enterprise environments, managed alongside Windows devices, and targeted by a growing
+        catalogue of macOS-specific malware.
+      </p>
+      <p>
+        This guide takes a practical approach. Each chapter builds on the previous one, starting
+        with how macOS is architected to be secure, moving through what you need to do yourself,
+        and finishing with the tools and techniques used by security operations teams. Whether
+        you're a home user wanting to harden your Mac, an IT administrator rolling out Intune
+        to a fleet of devices, or a security engineer building detection capability — there is
+        a chapter for you.
+      </p>
+
+      <div class="callout info">
+        <div class="callout-icon">📖</div>
+        <div class="callout-body">
+          <div class="callout-title">macOS versions covered</div>
+          <p>This guide focuses on <strong>macOS Ventura (13)</strong>, <strong>Sonoma (14)</strong>,
+          and <strong>Sequoia (15)</strong>, with notes where behaviour differs significantly on
+          older releases. Apple Silicon (M-series) and Intel Macs with a T2 chip are both covered.</p>
+        </div>
+      </div>
+
+      <h2>Who This Guide Is For</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Audience</th>
+              <th>Recommended chapters</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Home / personal users</strong><br><span style="color:var(--text-muted);font-size:13px">You own your Mac and manage it yourself</span></td>
+              <td>1, 2, 3, 8</td>
+            </tr>
+            <tr>
+              <td><strong>BYOD employees</strong><br><span style="color:var(--text-muted);font-size:13px">Your personal Mac is used for work</span></td>
+              <td>1, 2, 3, 4</td>
+            </tr>
+            <tr>
+              <td><strong>IT administrators</strong><br><span style="color:var(--text-muted);font-size:13px">You manage Macs for an organisation</span></td>
+              <td>1, 2, 5, 6, 7, 9, 10</td>
+            </tr>
+            <tr>
+              <td><strong>Security engineers</strong><br><span style="color:var(--text-muted);font-size:13px">You build detection and response capability</span></td>
+              <td>1, 6, 8, 9, 10</td>
+            </tr>
+            <tr>
+              <td><strong>Everyone</strong></td>
+              <td>Read it all — start to finish</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>What This Guide Covers</h2>
+
+      <dl>
+        <dt>Chapter 1 — macOS Security Architecture</dt>
+        <dd>The technical foundations: hardware security, the boot chain, System Integrity
+        Protection, Gatekeeper, XProtect, and the TCC permission framework. Understanding
+        these gives you the "why" behind everything else.</dd>
+
+        <dt>Chapter 2 — Built-in Security Features</dt>
+        <dd>What macOS gives you for free: FileVault encryption, the application firewall,
+        automatic updates, the Keychain, Touch ID, and privacy controls. Most people use
+        only a fraction of what is already available.</dd>
+
+        <dt>Chapter 3 — Personal Device Security</dt>
+        <dd>Practical steps for individuals: account structure, password management, network
+        security, browser hardening, phishing awareness, and backup strategy.</dd>
+
+        <dt>Chapter 4 — BYOD Security</dt>
+        <dd>Using a personal Mac for work brings a unique set of considerations — for both
+        the employee and the organisation. This chapter covers MDM enrollment, what IT can
+        and cannot see, and how to keep personal and work data cleanly separated.</dd>
+
+        <dt>Chapter 5 — Microsoft Intune for macOS</dt>
+        <dd>A complete look at enrolling and managing Macs with Microsoft Intune: enrollment
+        methods, configuration profiles, compliance policies, app deployment, Conditional
+        Access, and remote actions including FileVault key escrow.</dd>
+
+        <dt>Chapter 6 — Microsoft Defender for Endpoint</dt>
+        <dd>Deploying and operating MDE on macOS: antivirus, EDR, Threat &amp; Vulnerability
+        Management, network protection, and web content filtering. Includes the
+        <code>mdatp</code> CLI and the Microsoft 365 Defender portal.</dd>
+
+        <dt>Chapter 7 — The Device Lifecycle</dt>
+        <dd>From procurement through Apple Business Manager and zero-touch deployment,
+        through day-to-day operations and patch management, to secure offboarding and wipe.
+        The full arc of a managed Mac.</dd>
+
+        <dt>Chapter 8 — Threats, Detection &amp; Response</dt>
+        <dd>The current macOS threat landscape — real malware families, attack vectors,
+        and living-off-the-land techniques. How to use the Unified Log System and other
+        native tools for detection, and how to respond when something goes wrong.</dd>
+
+        <dt>Chapter 9 — Advanced Topics</dt>
+        <dd>Zero Trust architecture, the CIS macOS Benchmark, privileged access management,
+        the Endpoint Security Framework, SIEM integration, and threat hunting techniques
+        for macOS.</dd>
+
+        <dt>Chapter 10 — Checklists &amp; Reference</dt>
+        <dd>Interactive checklists for personal, BYOD, and IT administrator use cases, plus
+        a quick-reference command sheet and key file locations for security investigation.</dd>
+      </dl>
+
+      <h2>How to Use This Guide</h2>
+      <p>
+        Each chapter is self-contained and can be read independently, though they build on
+        each other. The sidebar lets you jump to any chapter at any time. Your dark/light
+        mode preference and any checklist progress you make are saved automatically in
+        your browser.
+      </p>
+
+      <div class="callout tip">
+        <div class="callout-icon">💡</div>
+        <div class="callout-body">
+          <div class="callout-title">Start with the architecture</div>
+          <p>Even if your primary interest is Intune or MDE, reading Chapter 1 first will
+          make the rest of the guide significantly more meaningful. The platform's security
+          model shapes every decision you make on top of it.</p>
+        </div>
+      </div>
+
+      <div class="callout warning">
+        <div class="callout-icon">⚠️</div>
+        <div class="callout-body">
+          <div class="callout-title">This is a guide, not a compliance checklist</div>
+          <p>Security controls must be proportionate to your threat model and context.
+          What is right for a home user differs significantly from a regulated enterprise
+          environment. Use this guide as a framework for informed decision-making, not
+          as a prescriptive list to apply without thought.</p>
+        </div>
+      </div>
+
+      <h2>A Note on the Threat Landscape</h2>
+      <p>
+        The notion that "Macs don't get viruses" is long outdated. macOS has seen a
+        meaningful increase in malware development over the past five years, driven partly
+        by the growth of the Mac's market share and partly by the profitability of
+        credential-stealing and ransomware operations targeting enterprise environments.
+      </p>
+      <p>
+        At the same time, Apple has continued to invest heavily in platform security.
+        Apple Silicon introduced hardware-enforced security properties that go beyond
+        anything available on commodity x86 hardware. The result is a platform that is
+        genuinely well-secured at the foundations — but one that still requires deliberate
+        configuration, active management, and security-aware behaviour from its users.
+      </p>
+      <p>
+        This guide exists to help you make the most of what Apple has built, fill the
+        gaps that remain, and operate with clear eyes about where the real risks lie.
+      </p>
+
+      <div id="chapterNav"></div>
+    </div><!-- /content -->
+  </main>
+</div>
+
+<script src="nav.js"></script>
+</body>
+</html>

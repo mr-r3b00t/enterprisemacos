@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ch 6: Microsoft Defender for Endpoint | Modern macOS Security</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <button class="icon-btn" onclick="toggleSidebar()" title="Toggle navigation">
+    <svg width="17" height="13" viewBox="0 0 17 13" fill="none">
+      <rect width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="5.6" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="11.2" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+    </svg>
+  </button>
+  <span class="topbar-title">Modern macOS Security</span>
+  <div class="topbar-spacer"></div>
+  <button class="theme-btn" onclick="toggleTheme()">
+    <span id="themeIcon">🌙</span>
+    <span id="themeLbl">Dark mode</span>
+  </button>
+</div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+
+  <main class="main">
+    <div class="read-progress"><div class="read-progress-fill" id="progressFill"></div></div>
+
+    <div class="content">
+
+      <div class="chapter-eyebrow">Chapter 6</div>
+      <h1>Microsoft Defender for Endpoint on macOS</h1>
+      <p class="chapter-intro">
+        Microsoft Defender for Endpoint (MDE) is an enterprise endpoint security platform
+        that extends across Windows, macOS, Linux, iOS, and Android. On macOS, it provides
+        antivirus scanning, endpoint detection and response (EDR), vulnerability management,
+        and network protection — all reporting into the Microsoft 365 Defender portal.
+      </p>
+
+      <!-- ── What MDE Provides ───────────────────────────── -->
+      <h2>What MDE Provides on macOS</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Capability</th><th>Description</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Antivirus (MDAV)</strong></td>
+              <td>Real-time, on-access scanning for malware. Cloud-delivered protection for zero-day detection. Scheduled and on-demand scans.</td>
+            </tr>
+            <tr>
+              <td><strong>EDR</strong></td>
+              <td>Continuous behavioural telemetry collection. Detection of malicious activity, lateral movement, and fileless attacks. Investigation timeline and hunting capabilities.</td>
+            </tr>
+            <tr>
+              <td><strong>Threat &amp; Vulnerability Management (TVM)</strong></td>
+              <td>Inventory of software vulnerabilities on the device. Risk scoring. Remediation recommendations integrated with Intune.</td>
+            </tr>
+            <tr>
+              <td><strong>Network Protection</strong></td>
+              <td>Blocks connections to known malicious IP addresses and domains at the network level. Requires Full Disk Access.</td>
+            </tr>
+            <tr>
+              <td><strong>Web Content Filtering</strong></td>
+              <td>Category-based URL filtering — blocks access to defined categories (gambling, adult content, known malware sites) for all browsers.</td>
+            </tr>
+            <tr>
+              <td><strong>Device Isolation</strong></td>
+              <td>Remotely isolate a compromised Mac, cutting all network access except to the Defender service, enabling investigation while containing the threat.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ── Architecture ───────────────────────────────── -->
+      <h2>How MDE Works on macOS</h2>
+      <p>
+        MDE on macOS runs as a set of system extensions and agents rather than as a
+        kernel extension (KEXT). This is the modern, Apple-preferred architecture for
+        security software — system extensions run in user space with privileged capabilities
+        granted by macOS, rather than inside the kernel where a bug could cause a kernel panic.
+      </p>
+      <p>
+        The main components are:
+      </p>
+      <ul>
+        <li><strong>wdavdaemon</strong> — the main MDE daemon, responsible for scanning and telemetry collection</li>
+        <li><strong>wdavdaemon_enterprise</strong> — handles enterprise-specific functions including EDR telemetry</li>
+        <li><strong>Microsoft Defender.app</strong> — the user-facing application with status and scan controls</li>
+        <li><strong>System Extensions</strong> — MDE registers system extensions that handle real-time file access scanning and network filtering</li>
+      </ul>
+
+      <h3>Required Permissions</h3>
+      <p>
+        MDE requires several macOS permissions to operate fully. In enterprise deployments,
+        these are pre-approved via Intune configuration profiles so that users are never
+        prompted for them:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Permission</th><th>Required for</th><th>How to pre-approve</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Full Disk Access</td>
+              <td>On-access file scanning, network protection</td>
+              <td>PPPC profile in Intune (Privacy Preferences)</td>
+            </tr>
+            <tr>
+              <td>System Extension approval</td>
+              <td>Real-time protection and network filter</td>
+              <td>System Extensions profile in Intune</td>
+            </tr>
+            <tr>
+              <td>Network Content Filter</td>
+              <td>Network protection and web content filtering</td>
+              <td>Web Content Filter profile in Intune</td>
+            </tr>
+            <tr>
+              <td>Accessibility (optional)</td>
+              <td>Some UI-level detection capabilities</td>
+              <td>PPPC profile if needed</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ── Deployment via Intune ──────────────────────── -->
+      <h2>Deploying MDE via Intune</h2>
+      <p>
+        The recommended deployment path for MDE on managed Macs is via Intune, using the
+        Microsoft-provided deployment packages and configuration profiles.
+      </p>
+
+      <h3>Prerequisites</h3>
+      <ul>
+        <li>Microsoft 365 E3/E5, or Defender for Endpoint Plan 1/2 licence for each device</li>
+        <li>Intune-enrolled Mac (see Chapter 5)</li>
+        <li>Microsoft 365 Defender portal access (<a href="https://security.microsoft.com" target="_blank" rel="noopener">security.microsoft.com</a>)</li>
+      </ul>
+
+      <h3>Deployment Steps</h3>
+      <ol class="steps">
+        <li>
+          <div>
+            <strong>Onboard the tenant</strong> — in the Microsoft 365 Defender portal,
+            go to Settings → Endpoints → Device Management → Onboarding. Select macOS and
+            download the onboarding package.
+          </div>
+        </li>
+        <li>
+          <div>
+            <strong>Create the required configuration profiles in Intune</strong>:
+            <ul style="margin-top:8px">
+              <li>System Extensions profile — approves MDE system extensions</li>
+              <li>Network Filter profile — enables the content filtering extension</li>
+              <li>PPPC profile — grants Full Disk Access to MDE processes</li>
+              <li>Notifications profile — allows MDE alerts to display to users</li>
+              <li>MDE preferences profile — the <code>com.microsoft.wdav</code> configuration</li>
+            </ul>
+          </div>
+        </li>
+        <li>
+          <div>
+            <strong>Deploy the MDE application</strong> — add Microsoft Defender for
+            Endpoint as a macOS app in Intune (from the Microsoft Defender for Endpoint
+            download in the Defender portal, or directly from the Mac App Store as a
+            managed app). Assign as Required to your target device group.
+          </div>
+        </li>
+        <li>
+          <div>
+            <strong>Deploy the onboarding profile</strong> — upload the onboarding package
+            downloaded from the Defender portal as a Shell Script in Intune. This registers
+            the device with the Defender service and links it to your organisation's tenant.
+          </div>
+        </li>
+        <li>
+          <div>
+            <strong>Verify in the portal</strong> — devices appear in the Microsoft 365
+            Defender portal under Assets → Devices within minutes of onboarding. Check that
+            the sensor health status shows "Active".
+          </div>
+        </li>
+      </ol>
+
+      <!-- ── MDE Configuration ──────────────────────────── -->
+      <h2>Configuring MDE via Intune</h2>
+      <p>
+        MDE's behaviour is controlled by a configuration profile targeting the
+        <code>com.microsoft.wdav</code> preference domain. Deploy this as a Custom
+        configuration profile in Intune (Settings Catalog → search "Defender"). Key settings:
+      </p>
+
+      <pre><code>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" ...&gt;
+&lt;plist version="1.0"&gt;
+&lt;dict&gt;
+  &lt;key&gt;antivirusEngine&lt;/key&gt;
+  &lt;dict&gt;
+    &lt;key&gt;enableRealTimeProtection&lt;/key&gt;  &lt;true/&gt;
+    &lt;key&gt;passiveMode&lt;/key&gt;              &lt;false/&gt;
+    &lt;key&gt;scanAfterDefinitionUpdate&lt;/key&gt; &lt;true/&gt;
+    &lt;key&gt;scanArchives&lt;/key&gt;             &lt;true/&gt;
+    &lt;key&gt;maximumOnDemandScanDelay&lt;/key&gt; &lt;integer&gt;10&lt;/integer&gt;
+  &lt;/dict&gt;
+  &lt;key&gt;cloudService&lt;/key&gt;
+  &lt;dict&gt;
+    &lt;key&gt;enabled&lt;/key&gt;                  &lt;true/&gt;
+    &lt;key&gt;automaticSampleSubmission&lt;/key&gt; &lt;true/&gt;
+    &lt;key&gt;automaticDefinitionUpdateEnabled&lt;/key&gt; &lt;true/&gt;
+  &lt;/dict&gt;
+  &lt;key&gt;networkProtection&lt;/key&gt;
+  &lt;dict&gt;
+    &lt;key&gt;enforcementLevel&lt;/key&gt;         &lt;string&gt;block&lt;/string&gt;
+  &lt;/dict&gt;
+&lt;/dict&gt;
+&lt;/plist&gt;</code></pre>
+
+      <h3>Exclusions</h3>
+      <p>
+        Exclusions tell MDE to skip scanning specific files, folders, or processes.
+        Exclusions are necessary for some developer tools, build systems, or line-of-business
+        applications that generate false positives or whose scanning causes performance issues.
+        However, exclusions also create blind spots — exclude only what is genuinely needed,
+        and document the justification for each.
+      </p>
+      <pre><code># Add a path exclusion via the mdatp CLI
+mdatp exclusion folder add --path /path/to/exclude
+
+# Add a process exclusion
+mdatp exclusion process add --name the_process
+
+# List current exclusions
+mdatp exclusion list</code></pre>
+
+      <!-- ── The mdatp CLI ──────────────────────────────── -->
+      <h2>The <code>mdatp</code> Command-Line Interface</h2>
+      <p>
+        MDE ships a CLI tool — <code>mdatp</code> — that allows administrators and users
+        to interact with the product from Terminal. The CLI is essential for:
+      </p>
+      <ul>
+        <li>Troubleshooting issues without the GUI</li>
+        <li>Scripting health checks and reporting</li>
+        <li>Running on-demand scans</li>
+        <li>Investigating threat detections</li>
+      </ul>
+
+      <h3>Common Commands</h3>
+      <pre><code># Overall health status
+mdatp health
+
+# Check specific health fields
+mdatp health --field real_time_protection_enabled
+mdatp health --field definitions_updated
+mdatp health --field cloud_enabled
+
+# Definition/signature version
+mdatp health --field definitions_version
+
+# Run a quick scan
+mdatp scan quick
+
+# Run a full scan
+mdatp scan full
+
+# Run a custom path scan
+mdatp scan custom --path /Users/username/Downloads
+
+# List detected threats
+mdatp threat list
+
+# Threat history
+mdatp threat history
+
+# View current exclusions
+mdatp exclusion list
+
+# Check MDE version
+mdatp version</code></pre>
+
+      <div class="callout tip">
+        <div class="callout-icon">💡</div>
+        <div class="callout-body">
+          <div class="callout-title">Verify health before investigating alerts</div>
+          <p>Before spending time investigating a suspected detection on a Mac, always run
+          <code>mdatp health</code> first. If real-time protection is disabled, definitions
+          are stale, or the sensor is not reporting to the portal, the investigation
+          context is incomplete. Restore health first, then assess.</p>
+        </div>
+      </div>
+
+      <!-- ── EDR Capabilities ───────────────────────────── -->
+      <h2>Endpoint Detection and Response (EDR)</h2>
+      <p>
+        EDR is the component of MDE that continuously collects behavioural telemetry from
+        the device and sends it to the Microsoft 365 Defender portal for analysis. Unlike
+        traditional antivirus (which looks for known malware signatures), EDR captures a
+        rich stream of events — process creation, file modifications, network connections,
+        registry changes (on Windows), and more — and uses machine learning and Microsoft's
+        threat intelligence to identify suspicious patterns.
+      </p>
+
+      <h3>What EDR Collects on macOS</h3>
+      <ul>
+        <li>Process creation events (with command-line arguments)</li>
+        <li>File creation, modification, and deletion events</li>
+        <li>Network connection events (outbound connections, DNS lookups)</li>
+        <li>User logon and logoff events</li>
+        <li>Library loading events</li>
+        <li>Script execution events (bash, Python, etc.)</li>
+        <li>Scheduled task (launchd) creation and modification</li>
+      </ul>
+
+      <h3>Incidents and Alerts in the Defender Portal</h3>
+      <p>
+        When the EDR engine or AV component detects something suspicious, it creates an
+        <strong>Alert</strong> in the Microsoft 365 Defender portal. Related alerts are
+        correlated into <strong>Incidents</strong> — giving security teams a unified view
+        of a potential attack chain rather than individual, disconnected alerts.
+      </p>
+      <p>
+        From the Defender portal you can:
+      </p>
+      <ul>
+        <li>View the full process tree for an alert — see what spawned what, with exact commands</li>
+        <li>Browse the device timeline — a chronological record of all events on the device</li>
+        <li>Run a live response session — execute commands on the remote Mac for investigation</li>
+        <li>Isolate the device — cut its network access while keeping it reporting to Defender</li>
+        <li>Collect an investigation package — system information, logs, and artefacts in a zip</li>
+      </ul>
+
+      <!-- ── TVM ───────────────────────────────────────── -->
+      <h2>Threat and Vulnerability Management (TVM)</h2>
+      <p>
+        TVM provides a continuous inventory of known software vulnerabilities on each managed
+        Mac. It compares installed application versions against Microsoft's vulnerability
+        database (sourced from CVE data, vendor advisories, and Microsoft research) and
+        calculates a <strong>Microsoft Secure Score for Devices</strong> — a risk metric
+        for the fleet.
+      </p>
+      <p>
+        Key TVM capabilities:
+      </p>
+      <ul>
+        <li><strong>Security recommendations</strong> — prioritised list of remediations ordered by impact and ease</li>
+        <li><strong>Software inventory</strong> — every installed application on every managed device, with version and CVE data</li>
+        <li><strong>Weaknesses</strong> — all known CVEs affecting software in your environment</li>
+        <li><strong>Remediation activities</strong> — can be sent directly to Intune as a remediation task</li>
+      </ul>
+
+      <!-- ── Summary ────────────────────────────────────── -->
+      <h2>Putting MDE and Intune Together</h2>
+      <p>
+        MDE and Intune are designed to complement each other in a Microsoft-centric
+        environment. Intune provides the management channel: configuration profiles,
+        compliance policies, and app deployment. MDE provides the security telemetry:
+        real-time protection, EDR alerting, and vulnerability intelligence.
+      </p>
+      <p>
+        The integration between the two means that a device's MDE risk level can feed
+        into Intune compliance — if MDE detects an active threat, the device is marked
+        non-compliant, which Conditional Access uses to block corporate resource access
+        until the threat is resolved. This creates an automated security enforcement
+        loop that does not require manual IT intervention for routine threat containment.
+      </p>
+      <p>
+        Chapter 7 covers how all of this comes together across the full device lifecycle:
+        from procurement and zero-touch enrollment through to secure offboarding.
+      </p>
+
+      <div id="chapterNav"></div>
+    </div><!-- /content -->
+  </main>
+</div>
+
+<script src="nav.js"></script>
+</body>
+</html>

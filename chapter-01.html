@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ch 1: macOS Security Architecture | Modern macOS Security</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <button class="icon-btn" onclick="toggleSidebar()" title="Toggle navigation">
+    <svg width="17" height="13" viewBox="0 0 17 13" fill="none">
+      <rect width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="5.6" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="11.2" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+    </svg>
+  </button>
+  <span class="topbar-title">Modern macOS Security</span>
+  <div class="topbar-spacer"></div>
+  <button class="theme-btn" onclick="toggleTheme()">
+    <span id="themeIcon">🌙</span>
+    <span id="themeLbl">Dark mode</span>
+  </button>
+</div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+
+  <main class="main">
+    <div class="read-progress"><div class="read-progress-fill" id="progressFill"></div></div>
+
+    <div class="content">
+
+      <div class="chapter-eyebrow">Chapter 1</div>
+      <h1>macOS Security Architecture</h1>
+      <p class="chapter-intro">
+        Before configuring a single setting, it helps to understand what macOS is doing
+        for you already. Apple has built security into every layer of the platform — from
+        the silicon itself up through the operating system and into the application runtime.
+        This chapter explains how those layers fit together.
+      </p>
+
+      <!-- ── 1. The Layered Model ─────────────────────────── -->
+      <h2>A Layered Security Model</h2>
+      <p>
+        macOS security is best understood as a stack of overlapping layers, each providing
+        protection even if layers above or below it are partially compromised. From bottom to top:
+      </p>
+      <ol>
+        <li><strong>Hardware</strong> — Secure Enclave, hardware cryptographic engines, secure boot ROM</li>
+        <li><strong>Boot chain</strong> — Verified boot from ROM through iBoot to the kernel</li>
+        <li><strong>Kernel and OS</strong> — System Integrity Protection, kernel protections</li>
+        <li><strong>Runtime</strong> — Gatekeeper, notarisation, App Sandbox, Hardened Runtime</li>
+        <li><strong>Privacy layer</strong> — Transparency, Consent and Control (TCC)</li>
+        <li><strong>Malware detection</strong> — XProtect, MRT, XProtect Remediator</li>
+      </ol>
+      <p>
+        An attacker who wants to fully compromise a modern Mac must defeat all of these
+        layers in sequence. That is not impossible, but it is significantly harder than
+        targeting a platform without these mitigations.
+      </p>
+
+      <!-- ── 2. Hardware Security ────────────────────────── -->
+      <h2>Hardware Security</h2>
+
+      <h3>Apple Silicon (M-Series)</h3>
+      <p>
+        Every Mac with an Apple Silicon chip (M1, M2, M3, M4 and their variants) integrates
+        a <strong>Secure Enclave Processor (SEP)</strong> directly into the system-on-chip.
+        The SEP is a physically isolated coprocessor that runs its own microkernel
+        (<em>sepOS</em>). It never exposes the raw secrets it holds — cryptographic operations
+        happen inside the enclave and only results are returned to the main processor.
+      </p>
+      <p>
+        The SEP is responsible for:
+      </p>
+      <ul>
+        <li>Generating and protecting the device's unique identifier (UID) key, burned in at manufacture and never readable by software</li>
+        <li>Managing biometric data from Touch ID — fingerprint templates never leave the enclave</li>
+        <li>Protecting encryption keys for FileVault and Data Protection</li>
+        <li>Processing Apple Pay and Secure Element transactions</li>
+        <li>Enforcing biometric authentication rate-limiting and lockout policies</li>
+      </ul>
+
+      <div class="callout info">
+        <div class="callout-icon">ℹ️</div>
+        <div class="callout-body">
+          <div class="callout-title">Apple Silicon vs Intel + T2</div>
+          <p>Intel Macs shipped from 2017 onwards include a <strong>T2 security chip</strong> —
+          a separate Apple-designed chip that provides similar functionality to the SEP. It
+          handles encrypted storage (the SSD controller runs through T2), secure boot, and
+          Touch ID. The T2 is less tightly integrated than the SEP in Apple Silicon but
+          provides a meaningfully higher security baseline than older Intel Macs without T2.</p>
+        </div>
+      </div>
+
+      <h3>Secure Boot ROM</h3>
+      <p>
+        The very first code that runs when an Apple Silicon Mac powers on lives in a
+        <strong>Boot ROM</strong> — a read-only memory region hardwired into the chip during
+        manufacture. This code cannot be modified by any software, including malicious firmware.
+        Its only job is to verify and load the next stage of the boot process. This gives
+        the boot chain a root of trust that is entirely outside the reach of software attacks.
+      </p>
+
+      <!-- ── 3. Secure Boot ─────────────────────────────── -->
+      <h2>Secure Boot</h2>
+      <p>
+        macOS implements a verified boot chain: each stage is cryptographically signed by
+        Apple and verified by the previous stage before control is handed over. If any
+        stage fails verification, the boot process halts. On Apple Silicon the chain is:
+      </p>
+      <ol class="steps">
+        <li><strong>Boot ROM</strong> — Immutable, validates iBoot using Apple's public key</li>
+        <li><strong>iBoot</strong> — Apple's bootloader, validates the macOS kernel</li>
+        <li><strong>XNU kernel</strong> — The macOS kernel, which validates everything it loads</li>
+        <li><strong>macOS</strong> — The full operating system</li>
+      </ol>
+
+      <h3>Boot Security Policy</h3>
+      <p>
+        Apple Silicon Macs offer three boot security levels, configurable only from Recovery
+        Mode (which requires physical access to the machine):
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Policy</th>
+              <th>What it allows</th>
+              <th>Typical use case</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Full Security</strong> <span class="badge badge-green">Default</span></td>
+              <td>Only the latest, Apple-signed version of macOS. No user-approved kernel extensions.</td>
+              <td>All standard personal and business use</td>
+            </tr>
+            <tr>
+              <td><strong>Reduced Security</strong></td>
+              <td>Older signed macOS versions; allows user-approved kernel extensions (KEXTs)</td>
+              <td>Legacy software that requires a KEXT, or running an older macOS</td>
+            </tr>
+            <tr>
+              <td><strong>Permissive Security</strong></td>
+              <td>Unsigned kernel extensions; custom kernel caches</td>
+              <td>Kernel development and research — never for production use</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warning">
+        <div class="callout-icon">⚠️</div>
+        <div class="callout-body">
+          <div class="callout-title">MDM can control boot policy</div>
+          <p>An MDM server can lock the boot security policy, preventing users from
+          lowering it. On corporate-managed devices, Full Security should be enforced
+          by policy and verified through compliance reporting.</p>
+        </div>
+      </div>
+
+      <!-- ── 4. SIP ────────────────────────────────────────── -->
+      <h2>System Integrity Protection (SIP)</h2>
+      <p>
+        Introduced in OS X El Capitan (10.11), <strong>System Integrity Protection</strong>
+        prevents even the root user (<code>root</code>) from modifying core system files and
+        processes. Traditional Unix security models allow root to do almost anything on a
+        system — SIP is Apple's acknowledgement that "root compromise = full compromise"
+        was an unacceptable design. SIP enforces restrictions at the kernel level, making
+        them impossible to bypass from within a running system.
+      </p>
+
+      <h3>What SIP Protects</h3>
+      <p>SIP restricts write access to the following locations regardless of user privilege:</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Protected path</th><th>Contents</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>/System</code></td><td>All macOS system frameworks, daemons and libraries</td></tr>
+            <tr><td><code>/bin</code></td><td>Essential Unix binaries (<code>ls</code>, <code>cp</code>, <code>bash</code>…)</td></tr>
+            <tr><td><code>/sbin</code></td><td>System administration binaries</td></tr>
+            <tr><td><code>/usr</code> (except <code>/usr/local</code>)</td><td>Unix utilities and libraries</td></tr>
+            <tr><td><code>/private/var/db/sudo</code></td><td>sudo timestamp database</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>SIP also enforces a set of <strong>process protections</strong>:</p>
+      <ul>
+        <li>Prevents loading of unsigned kernel extensions on Apple Silicon</li>
+        <li>Restricts <code>DTrace</code> from tracing certain system processes</li>
+        <li>Blocks <code>task_for_pid()</code> calls on system processes (prevents debugger attachment)</li>
+        <li>Prevents runtime modification of signed system binaries</li>
+      </ul>
+
+      <h3>Checking and Managing SIP</h3>
+      <p>To check the current SIP status from Terminal:</p>
+      <pre><code>csrutil status</code></pre>
+      <p>SIP can only be disabled by booting into <strong>Recovery Mode</strong> (hold power button on Apple Silicon at startup) and running <code>csrutil disable</code>. This requires physical access to the machine. On MDM-supervised devices, SIP status can be checked remotely via device management queries.</p>
+
+      <div class="callout danger">
+        <div class="callout-icon">🚨</div>
+        <div class="callout-body">
+          <div class="callout-title">Never disable SIP in production</div>
+          <p>Disabling SIP removes a fundamental layer of protection. Any software that
+          claims to require SIP to be disabled is either poorly designed or malicious. In
+          an enterprise environment, SIP status should be monitored as a compliance control.</p>
+        </div>
+      </div>
+
+      <!-- ── 5. Gatekeeper ───────────────────────────────── -->
+      <h2>Gatekeeper and Notarisation</h2>
+      <p>
+        <strong>Gatekeeper</strong> is the mechanism that controls which software can run on
+        macOS. Before an app is launched for the first time, Gatekeeper checks whether it
+        meets the policy requirements set by the user (or the organisation's MDM). It operates
+        in two parts: signature verification and notarisation checking.
+      </p>
+
+      <h3>Code Signing</h3>
+      <p>
+        Developers sign their applications with a certificate issued by Apple as part of
+        the Developer ID programme. This signature proves the code came from a specific,
+        identified developer and has not been modified since it was signed. macOS verifies
+        this signature at launch, and again periodically for long-running applications.
+      </p>
+
+      <h3>Notarisation</h3>
+      <p>
+        Notarisation is an additional step beyond signing. Developers submit their signed
+        application to Apple's automated service before distributing it. Apple scans the
+        app for known malware and verifies it meets hardening requirements. If it passes,
+        Apple issues a cryptographic "ticket" — a notarisation receipt — that is either
+        embedded in the app (called <em>stapling</em>) or retrieved online at first launch.
+      </p>
+      <p>
+        From macOS Catalina (10.15) onwards, all software distributed outside the Mac App
+        Store must be notarised to run without user warnings.
+      </p>
+
+      <h3>The Quarantine Flag</h3>
+      <p>
+        When you download a file through a browser, email client, or any app that sets the
+        quarantine extended attribute, macOS marks that file with a special flag:
+        <code>com.apple.quarantine</code>. On first launch of a quarantined app, Gatekeeper
+        performs its checks and presents the user with a confirmation dialog before proceeding.
+        You can inspect quarantine attributes from Terminal:
+      </p>
+      <pre><code># List all extended attributes on a downloaded file
+xattr -l ~/Downloads/SomeApp.dmg
+
+# Show the quarantine attribute specifically
+xattr -p com.apple.quarantine ~/Downloads/SomeApp.dmg</code></pre>
+
+      <div class="callout warning">
+        <div class="callout-icon">⚠️</div>
+        <div class="callout-body">
+          <div class="callout-title">The right-click "Open" bypass</div>
+          <p>macOS allows users to bypass Gatekeeper on an unsigned app by right-clicking
+          it and choosing "Open" instead of double-clicking. This is an intentional escape
+          hatch for power users, but it is also a common social engineering technique
+          used by malware distributors. Educate users never to use this bypass unless
+          they are certain of the software's origin.</p>
+        </div>
+      </div>
+
+      <!-- ── 6. XProtect ────────────────────────────────── -->
+      <h2>XProtect, MRT and XProtect Remediator</h2>
+      <p>
+        Apple maintains three overlapping components for malware detection and removal,
+        all updated silently and independently of the main macOS release cycle.
+      </p>
+
+      <h3>XProtect</h3>
+      <p>
+        XProtect is macOS's built-in <strong>signature-based malware scanner</strong>. It uses
+        YARA rules — a pattern-matching format widely used in the security industry — to identify
+        known malware by their file characteristics. Scans happen automatically when:
+      </p>
+      <ul>
+        <li>An app is launched for the first time after download</li>
+        <li>An app is updated</li>
+        <li>XProtect's signatures are themselves updated</li>
+      </ul>
+      <p>
+        XProtect updates are delivered as background system data updates, separate from
+        macOS software updates. Apple typically issues XProtect updates within hours or days
+        of identifying new malware. Users do not need to take any action.
+      </p>
+
+      <h3>Malware Removal Tool (MRT)</h3>
+      <p>
+        MRT runs quietly in the background to remove malware that was installed before
+        XProtect knew about it. When Apple adds a new malware signature to XProtect, MRT
+        scans existing installed software and removes anything that matches. It runs at
+        login and periodically thereafter.
+      </p>
+
+      <h3>XProtect Remediator (XPR)</h3>
+      <p>
+        Introduced in macOS Monterey 12.3, XProtect Remediator significantly expanded
+        Apple's built-in malware response capability. Unlike XProtect (which scans at
+        launch) and MRT (which removes known bad files), XPR performs more thorough,
+        behaviour-aware scans and can remediate entire malware families — not just
+        individual file matches. It runs as a set of separate scanner modules, each
+        targeting a specific malware family, and runs automatically on a schedule.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>What it does</th>
+              <th>When it runs</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>XProtect</strong></td>
+              <td>YARA-based detection of known malware</td>
+              <td>At app launch and signature update</td>
+            </tr>
+            <tr>
+              <td><strong>MRT</strong></td>
+              <td>Removal of known-malicious installed files</td>
+              <td>At login, periodically in background</td>
+            </tr>
+            <tr>
+              <td><strong>XProtect Remediator</strong></td>
+              <td>Deeper scanning and remediation of malware families</td>
+              <td>Scheduled, automated background scans</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ── 7. TCC ─────────────────────────────────────── -->
+      <h2>Transparency, Consent and Control (TCC)</h2>
+      <p>
+        TCC is the framework that controls application access to sensitive user data and
+        system resources. Every time an application wants to access your camera, microphone,
+        contacts, location, or files in protected folders, it must first receive permission —
+        either from the user interactively, or pre-approved by an MDM policy.
+      </p>
+
+      <h3>Protected Resources</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Resource</th><th>Examples of what it controls</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Camera</td><td>Any app accessing the built-in or USB camera</td></tr>
+            <tr><td>Microphone</td><td>Audio recording from any input device</td></tr>
+            <tr><td>Location Services</td><td>GPS/Wi-Fi location data</td></tr>
+            <tr><td>Contacts</td><td>Read access to the Contacts database</td></tr>
+            <tr><td>Calendars &amp; Reminders</td><td>Read/write access to calendar events</td></tr>
+            <tr><td>Photos</td><td>Read access to the Photos library</td></tr>
+            <tr><td>Desktop, Documents, Downloads</td><td>Broad file-system access to these folders</td></tr>
+            <tr><td>Full Disk Access</td><td>Unrestricted file-system access (TCC-protected areas)</td></tr>
+            <tr><td>Screen Recording</td><td>Capture of screen content</td></tr>
+            <tr><td>Input Monitoring</td><td>Reading keystrokes (e.g. for accessibility apps)</td></tr>
+            <tr><td>Accessibility</td><td>Control of the Mac via Accessibility APIs</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>TCC Databases</h3>
+      <p>
+        TCC decisions are recorded in SQLite databases. There are two:
+      </p>
+      <ul>
+        <li><code>~/Library/Application Support/com.apple.TCC/TCC.db</code> — per-user permissions</li>
+        <li><code>/Library/Application Support/com.apple.TCC/TCC.db</code> — system-wide permissions (requires root)</li>
+      </ul>
+      <p>
+        The system database is SIP-protected. Neither database should be manipulated
+        directly — all legitimate access management goes through System Settings or MDM.
+      </p>
+
+      <h3>MDM and TCC (PPPC)</h3>
+      <p>
+        In enterprise environments, an MDM can deploy a <strong>Privacy Preferences Policy
+        Control (PPPC)</strong> profile that pre-approves TCC permissions for specific
+        applications. This is essential for security tools (such as Microsoft Defender)
+        that require Full Disk Access or Input Monitoring to function — without a PPPC
+        profile, users would need to grant these manually, which creates inconsistency
+        and a gap in coverage.
+      </p>
+
+      <!-- ── 8. App Sandbox ──────────────────────────────── -->
+      <h2>App Sandbox and Hardened Runtime</h2>
+
+      <h3>App Sandbox</h3>
+      <p>
+        All apps distributed through the Mac App Store are required to run inside a
+        <strong>sandbox</strong> — a restricted environment that limits the app's access
+        to files, network resources, hardware devices and operating system services. A
+        sandboxed app declares in its entitlements exactly what it needs to do, and the
+        kernel enforces those limits at runtime. Even if an App Store app is fully
+        compromised, the sandbox significantly limits what an attacker can do with it.
+      </p>
+      <p>
+        Third-party apps distributed outside the App Store are not required to be sandboxed,
+        though many choose to opt in. This is a meaningful distinction when evaluating
+        software from unknown sources.
+      </p>
+
+      <h3>Hardened Runtime</h3>
+      <p>
+        The Hardened Runtime is a set of protections that app developers can opt into
+        (and must opt into to receive notarisation). It protects against:
+      </p>
+      <ul>
+        <li><strong>Code injection</strong> — prevents other processes from injecting code into the app's memory space</li>
+        <li><strong>Dynamic library (dylib) hijacking</strong> — prevents loading of unsigned or untrusted libraries</li>
+        <li><strong>Environment variable injection</strong> — blocks the use of <code>DYLD_INSERT_LIBRARIES</code> and similar vectors to hijack the dynamic linker</li>
+        <li><strong>JIT (Just-In-Time) compilation abuse</strong> — blocks writable and executable memory unless explicitly permitted</li>
+      </ul>
+
+      <div class="callout tip">
+        <div class="callout-icon">💡</div>
+        <div class="callout-body">
+          <div class="callout-title">Verify an app's entitlements</div>
+          <p>You can inspect what any app has declared in its entitlements — including
+          whether it runs sandboxed and what Hardened Runtime exceptions it has requested:</p>
+          <pre style="margin:8px 0 0"><code>codesign -d --entitlements :- /Applications/SomeApp.app</code></pre>
+        </div>
+      </div>
+
+      <!-- ── Summary ────────────────────────────────────── -->
+      <h2>Putting It All Together</h2>
+      <p>
+        The security architecture of macOS is designed around the principle of
+        <strong>defence in depth</strong> — no single control is relied upon exclusively.
+        If Gatekeeper is bypassed, XProtect may catch the malware. If XProtect doesn't
+        know about it, the App Sandbox limits the damage. If the app isn't sandboxed,
+        TCC prevents it from silently accessing your camera or your files.
+      </p>
+      <p>
+        As a user or administrator, your goal is to understand this architecture well enough
+        to configure and manage it correctly — and to avoid actions that disable or weaken
+        these protections without a specific, justified reason.
+      </p>
+      <p>
+        Chapter 2 covers the specific security features you interact with directly: FileVault,
+        the firewall, software updates, and the privacy controls that sit on top of TCC.
+      </p>
+
+      <div id="chapterNav"></div>
+    </div><!-- /content -->
+  </main>
+</div>
+
+<script src="nav.js"></script>
+</body>
+</html>
