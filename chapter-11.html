@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ch 11: 802.1x Network Security | Modern macOS Security</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <button class="icon-btn" onclick="toggleSidebar()" title="Toggle navigation">
+    <svg width="17" height="13" viewBox="0 0 17 13" fill="none">
+      <rect width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="5.6" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="11.2" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+    </svg>
+  </button>
+  <span class="topbar-title">Modern macOS Security</span>
+  <div class="topbar-spacer"></div>
+  <button class="theme-btn" onclick="toggleTheme()">
+    <span id="themeIcon">🌙</span>
+    <span id="themeLbl">Dark mode</span>
+  </button>
+</div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+
+  <main class="main">
+    <div class="read-progress"><div class="read-progress-fill" id="progressFill"></div></div>
+
+    <div class="content">
+
+      <div class="chapter-eyebrow">Chapter 11</div>
+      <h1>802.1x Network Security</h1>
+      <p class="chapter-intro">
+        IEEE 802.1x port-based Network Access Control (NAC) is the standard mechanism
+        for ensuring that only authenticated, authorised devices can connect to a wired
+        or wireless network. This chapter covers the protocol fundamentals, EAP method
+        selection, integration with Cisco ISE and other RADIUS vendors, and how to
+        deploy 802.1x client configuration to Macs at scale using Intune.
+      </p>
+
+      <!-- ── What is 802.1x ──────────────────────────────── -->
+      <h2>What 802.1x Is and Why It Matters</h2>
+      <p>
+        When a device connects to a network switch port or an access point, 802.1x
+        enforces an authentication handshake before the port is opened. Until the device
+        proves its identity — through a user credential, a machine certificate, or both —
+        the switch or AP places the port in an <em>unauthorised</em> state, allowing
+        only EAPOL (Extensible Authentication Protocol over LAN) traffic to flow.
+        No IP address is assigned, no corporate resources are reachable.
+      </p>
+      <p>
+        This matters because without 802.1x, anyone who plugs into a network jack or
+        connects to an open corporate SSID gains full network access. 802.1x closes
+        that gap — making network access contingent on proven identity, and enabling
+        policy decisions (VLAN assignment, ACLs) based on who or what the device is.
+      </p>
+
+      <h3>The Three Actors</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Role</th><th>What it does</th><th>Example</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Supplicant</strong></td>
+              <td>The device requesting network access; initiates the EAP authentication exchange</td>
+              <td>The Mac — using the built-in 802.1x supplicant</td>
+            </tr>
+            <tr>
+              <td><strong>Authenticator</strong></td>
+              <td>The network device controlling port access; forwards EAP messages between supplicant and authentication server</td>
+              <td>Cisco Catalyst switch, Cisco or Aruba wireless controller / AP</td>
+            </tr>
+            <tr>
+              <td><strong>Authentication Server</strong></td>
+              <td>Validates credentials and returns an Accept or Reject; sends authorisation attributes (VLAN, ACL)</td>
+              <td>Cisco ISE, Aruba ClearPass, Microsoft NPS, FreeRADIUS</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        The authenticator (switch or AP) acts purely as a relay — it never sees the
+        actual credentials. It forwards EAP packets to the authentication server via
+        <strong>RADIUS</strong> (Remote Authentication Dial-In User Service), receives
+        an Accept or Reject, and opens or closes the port accordingly.
+      </p>
+
+      <!-- ── EAP Methods ─────────────────────────────────── -->
+      <h2>EAP Methods</h2>
+      <p>
+        The Extensible Authentication Protocol is not a single protocol — it is a
+        framework with many authentication methods. Choosing the right method for your
+        environment is the most important 802.1x design decision.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Authentication type</th>
+              <th>Security</th>
+              <th>Complexity</th>
+              <th>Recommended</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>EAP-TLS</strong></td>
+              <td>Mutual certificate authentication (client cert + server cert)</td>
+              <td><span class="badge badge-green">Highest</span></td>
+              <td>High — requires PKI</td>
+              <td>✅ Yes — gold standard</td>
+            </tr>
+            <tr>
+              <td><strong>PEAP-MSCHAPv2</strong></td>
+              <td>Server certificate + username/password inside TLS tunnel</td>
+              <td><span class="badge badge-amber">Medium</span></td>
+              <td>Low — no client cert</td>
+              <td>⚠️ Acceptable, but weaker</td>
+            </tr>
+            <tr>
+              <td><strong>EAP-TTLS/PAP</strong></td>
+              <td>Server certificate + credentials inside TLS tunnel</td>
+              <td><span class="badge badge-amber">Medium</span></td>
+              <td>Low — no client cert</td>
+              <td>⚠️ Context dependent</td>
+            </tr>
+            <tr>
+              <td><strong>EAP-FAST</strong></td>
+              <td>Cisco-developed; uses Protected Access Credentials (PAC)</td>
+              <td><span class="badge badge-amber">Medium</span></td>
+              <td>Medium</td>
+              <td>Legacy Cisco environments</td>
+            </tr>
+            <tr>
+              <td><strong>EAP-MD5</strong></td>
+              <td>Challenge/response — no server certificate validation</td>
+              <td><span class="badge badge-red">Low</span></td>
+              <td>Low</td>
+              <td>❌ Do not use</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>EAP-TLS: The Recommended Choice</h3>
+      <p>
+        EAP-TLS provides the strongest security because both sides authenticate with
+        certificates. The server presents its RADIUS certificate (allowing the client
+        to verify it is talking to a legitimate server), and the client presents a device
+        or user certificate (proving to the server that it is an authorised endpoint).
+        There are no passwords to phish, replay, or brute-force.
+      </p>
+      <p>
+        The prerequisite for EAP-TLS is a working <strong>Public Key Infrastructure (PKI)</strong>:
+      </p>
+      <ul>
+        <li>A Certificate Authority (CA) — typically Microsoft Active Directory Certificate Services (AD CS) or a cloud PKI such as Microsoft Intune Certificate Connector, SCEPman, or Smallstep</li>
+        <li>Device certificates issued to each Mac via SCEP or PKCS profiles in Intune</li>
+        <li>The CA certificate trusted by the RADIUS server and the RADIUS server certificate trusted by the Mac supplicant</li>
+      </ul>
+
+      <div class="callout tip">
+        <div class="callout-icon">💡</div>
+        <div class="callout-body">
+          <div class="callout-title">Cloud PKI for Intune environments</div>
+          <p>If you do not have an on-premises AD CS deployment, consider
+          <strong>Microsoft Cloud PKI</strong> (a feature of Intune Suite) or third-party
+          cloud PKI providers such as <strong>SCEPman</strong> or <strong>Smallstep</strong>.
+          These integrate directly with Intune and issue device certificates automatically
+          to enrolled Macs — no on-premises infrastructure required. The certificate
+          follows the device's lifecycle: issued on enrollment, renewed automatically,
+          and revoked on unenrollment.</p>
+        </div>
+      </div>
+
+      <h3>PEAP-MSCHAPv2: Practical Caveats</h3>
+      <p>
+        PEAP wraps the authentication inside a TLS tunnel, protecting the username and
+        password from eavesdropping. However, its security depends entirely on the client
+        properly validating the server's certificate. If the supplicant is configured to
+        accept any server certificate — a common misconfiguration — an attacker can
+        stand up a rogue RADIUS server and capture the hashed credentials, which can
+        then be cracked offline.
+      </p>
+      <p>
+        If you use PEAP, always configure the supplicant to:
+      </p>
+      <ul>
+        <li>Validate the server certificate against a specific trusted CA</li>
+        <li>Verify the server certificate's common name or SAN against an expected value</li>
+      </ul>
+
+      <!-- ── Cisco ISE ────────────────────────────────────── -->
+      <h2>Cisco Identity Services Engine (ISE)</h2>
+      <p>
+        Cisco ISE is the most widely deployed enterprise RADIUS and NAC platform.
+        It combines 802.1x authentication, device profiling, posture assessment,
+        guest access management, and policy-based VLAN and ACL assignment into a
+        single platform.
+      </p>
+
+      <h3>ISE Architecture Overview</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ISE Node Type</th><th>Role</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Policy Administration Node (PAN)</strong></td>
+              <td>Web-based management interface; all configuration is made here</td>
+            </tr>
+            <tr>
+              <td><strong>Policy Service Node (PSN)</strong></td>
+              <td>Processes RADIUS authentication and authorisation requests from network devices; the workhorse nodes</td>
+            </tr>
+            <tr>
+              <td><strong>Monitoring &amp; Troubleshooting Node (MnT)</strong></td>
+              <td>Collects logs from PSNs; provides the Live Logs and detailed reporting interface</td>
+            </tr>
+            <tr>
+              <td><strong>pxGrid Controller</strong></td>
+              <td>Publishes session information to other platforms (Firepower, Stealthwatch, third-party SIEMs) via the pxGrid protocol</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        For small deployments, all roles can run on a single ISE node. For large
+        enterprise deployments, nodes are separated for scale, resilience, and
+        geographic distribution.
+      </p>
+
+      <h3>Configuring ISE for macOS 802.1x Authentication</h3>
+
+      <h4>Step 1 — Network Device Registration</h4>
+      <p>
+        Every switch and wireless controller that will send RADIUS requests to ISE must
+        be registered as a <strong>Network Access Device (NAD)</strong>. Navigate to:
+        <strong>Administration → Network Resources → Network Devices → Add</strong>.
+        Provide the device's IP address (or subnet), a shared secret for RADIUS, and
+        select the device type (Cisco IOS, Cisco WLC, etc.) so ISE can apply the correct
+        attribute mappings.
+      </p>
+
+      <h4>Step 2 — Certificate Authority Trust</h4>
+      <p>
+        Import your PKI's CA certificate into ISE so it can validate client certificates
+        presented during EAP-TLS:
+        <strong>Administration → System → Certificates → Trusted Certificates → Import</strong>.
+        Enable <strong>Trust for client authentication</strong> on the imported CA.
+        Also ensure the ISE RADIUS server certificate is issued by a CA that your Mac
+        supplicants will trust (deployed via the Intune Trusted Certificate profile).
+      </p>
+
+      <h4>Step 3 — Identity Sources</h4>
+      <p>
+        ISE needs to know where to look up identities for authentication:
+      </p>
+      <ul>
+        <li><strong>Active Directory</strong> — for PEAP/MSCHAPv2 or EAP-TLS with user certificates; join ISE to AD via <strong>Administration → Identity Management → External Identity Sources → Active Directory</strong></li>
+        <li><strong>Certificate Authentication Profile (CAP)</strong> — for EAP-TLS with device certificates; ISE extracts the identity from the certificate's Subject or SAN field and optionally validates it against AD or LDAP</li>
+        <li><strong>Internal Endpoint Database</strong> — for MAC Authentication Bypass (MAB) and device profiling</li>
+      </ul>
+
+      <h4>Step 4 — Policy Sets</h4>
+      <p>
+        Policy Sets are the core of ISE's decision engine. Each Policy Set has a
+        condition that selects it (e.g. "traffic came from a specific NAD group or
+        network device type") and contains two sub-policies:
+      </p>
+      <dl>
+        <dt>Authentication Policy</dt>
+        <dd>Defines <em>how</em> to authenticate — which EAP method, which identity source. Example: "If EAP-TLS, validate the client certificate against the Corporate PKI CA."</dd>
+        <dt>Authorisation Policy</dt>
+        <dd>Defines <em>what to allow</em> for an authenticated session — which VLAN to assign, which downloadable ACL (dACL) to apply, and which security group tag (SGT) to assign. Authorisation rules match on identity attributes (AD group membership, certificate attributes, device type).</dd>
+      </dl>
+
+      <h4>Step 5 — Authorisation Profiles</h4>
+      <p>
+        Authorisation Profiles define the RADIUS attributes returned to the switch or
+        AP when a session is accepted. Configure them at:
+        <strong>Policy → Policy Elements → Results → Authorisation → Authorisation Profiles</strong>.
+      </p>
+      <pre><code># Example: Corporate Mac — Full Access
+VLAN: 10 (Corporate)
+  - Tunnel-Type: VLAN
+  - Tunnel-Medium-Type: 802
+  - Tunnel-Private-Group-ID: 10
+
+# Example: Unknown device — Guest VLAN
+VLAN: 99 (Guest/Quarantine)
+  - Tunnel-Private-Group-ID: 99
+
+# Example: With dACL for additional granularity
+  - Cisco-AVPair: ip:inacl#1=permit ip any 10.0.0.0 0.255.255.255
+  - Cisco-AVPair: ip:inacl#2=deny ip any any</code></pre>
+
+      <h3>Device Profiling</h3>
+      <p>
+        ISE can automatically identify the type of device connecting to the network
+        using <strong>Profiling</strong> — passive collection of attributes such as
+        DHCP fingerprint, HTTP User-Agent, CDP/LLDP data, and MAC OUI. ISE maintains
+        an internal database of device profiles and can classify a connecting Mac as
+        "Apple-Device" or "Apple-MacBook" without any prior registration.
+      </p>
+      <p>
+        Profiling is especially useful for authorisation decisions: a policy can grant
+        full corporate access to EAP-TLS-authenticated Apple Macs while placing
+        unidentified or non-Mac devices in a restricted VLAN.
+      </p>
+
+      <h3>Change of Authorisation (CoA)</h3>
+      <p>
+        <strong>CoA</strong> allows ISE to dynamically change a session's authorisation
+        after it has been established — without requiring the device to reauthenticate.
+        This is critical for:
+      </p>
+      <ul>
+        <li>Posture assessment — after the device passes a posture check, ISE sends a CoA to move it from a remediation VLAN to the full corporate VLAN</li>
+        <li>Incident response integration — if a device is identified as compromised (e.g. via pxGrid notification from MDE), ISE can send a CoA to quarantine or disconnect the session immediately</li>
+        <li>Session termination on MDM unenrollment — when Intune reports a device is no longer compliant, a pxGrid-based integration can trigger CoA to restrict or terminate the session</li>
+      </ul>
+
+      <h3>ISE + Intune MDM Integration (pxGrid / MDM API)</h3>
+      <p>
+        Cisco ISE can integrate with Microsoft Intune in two ways:
+      </p>
+      <dl>
+        <dt>MDM Server integration (ISE 2.1+)</dt>
+        <dd>ISE queries the Intune API to check a device's compliance status as part of
+        the authorisation decision. If the device is non-compliant in Intune, ISE can
+        deny access or assign a restricted VLAN. Configured at:
+        <strong>Administration → Network Resources → MDM Servers</strong>.
+        Requires an Intune Graph API application registration in Azure AD.</dd>
+
+        <dt>pxGrid + Intune Conditional Access</dt>
+        <dd>ISE publishes session data (IP → identity mappings) via pxGrid to third-party
+        consumers. While Intune does not natively consume pxGrid, intermediary tools
+        (Cisco's ISE-PIC or third-party SIEM integrations) can bridge session context
+        into Conditional Access signals.</dd>
+      </dl>
+
+      <div class="callout info">
+        <div class="callout-icon">ℹ️</div>
+        <div class="callout-body">
+          <div class="callout-title">ISE MDM integration licence requirement</div>
+          <p>MDM server integration in ISE requires the <strong>ISE Plus</strong> licence
+          (or higher). The base ISE Essentials licence supports 802.1x authentication
+          but not the MDM API integration or advanced posture features. Verify your
+          licence level before planning the integration.</p>
+        </div>
+      </div>
+
+      <!-- ── Other RADIUS Vendors ────────────────────────── -->
+      <h2>Other RADIUS / NAC Vendors</h2>
+
+      <h3>Aruba ClearPass</h3>
+      <p>
+        HPE Aruba ClearPass Policy Manager is ISE's main competitor for enterprise NAC.
+        Its architecture and concepts closely mirror ISE (supplicant → authenticator →
+        RADIUS → policy decision), with a broadly equivalent feature set. Key differences:
+      </p>
+      <ul>
+        <li>ClearPass has a reputation for more intuitive policy configuration than ISE</li>
+        <li>Native integration with HPE Aruba wireless and switching infrastructure</li>
+        <li>ClearPass OnGuard provides posture assessment (similar to ISE Posture)</li>
+        <li>ClearPass Guest provides self-service guest access portals</li>
+        <li>MDM integration supports Intune, JAMF, MobileIron, and others for device context in policy decisions</li>
+        <li>The macOS supplicant configuration is identical — standard 802.1x; only the server-side policy objects differ</li>
+      </ul>
+
+      <h3>Microsoft Network Policy Server (NPS)</h3>
+      <p>
+        Microsoft NPS is Windows Server's built-in RADIUS server. It is a viable option
+        for smaller organisations or those heavily invested in Microsoft infrastructure,
+        but lacks the advanced profiling, posture, and guest access capabilities of ISE
+        or ClearPass.
+      </p>
+      <ul>
+        <li>Tight Active Directory integration — user and computer authentication against AD works natively</li>
+        <li>Supports EAP-TLS with AD CS-issued certificates</li>
+        <li>Supports PEAP-MSCHAPv2 for credential-based authentication</li>
+        <li>Limited device profiling — relies on static MAC address lists or AD computer accounts</li>
+        <li>No native MDM integration for Intune compliance</li>
+        <li>NPS Extension for Azure MFA can enforce MFA as part of the authentication flow</li>
+      </ul>
+
+      <h3>FreeRADIUS</h3>
+      <p>
+        FreeRADIUS is the most widely deployed open-source RADIUS server. It is powerful
+        and flexible, but configuration is entirely text-file based and requires deep
+        understanding of RADIUS attributes and EAP modules. Common in Linux-centric
+        environments, universities, and managed service providers building custom NAC
+        solutions. Supports all EAP methods including EAP-TLS, PEAP, and EAP-TTLS.
+        For enterprise macOS management at scale, a commercial solution is generally
+        preferable due to the operational complexity of FreeRADIUS.
+      </p>
+
+      <!-- ── Deploying via Intune ────────────────────────── -->
+      <h2>Deploying 802.1x Configuration via Intune</h2>
+      <p>
+        Deploying 802.1x client configuration via Intune consists of two or three
+        interdependent profiles that must be deployed together and in the correct order.
+      </p>
+
+      <h3>Profile 1: Trusted Certificate (Root CA)</h3>
+      <p>
+        The Mac needs to trust the CA that issued the RADIUS server's certificate.
+        Without this, the supplicant will reject the server's certificate and the
+        authentication will fail. Deploy the CA certificate as a
+        <strong>Trusted Certificate</strong> profile:
+      </p>
+      <ul>
+        <li>Intune → Devices → Configuration → Create → macOS → Trusted certificate</li>
+        <li>Upload the CA certificate (the Root CA or Issuing CA that signed the RADIUS server cert)</li>
+        <li>Assign to the same device group as the 802.1x profile</li>
+      </ul>
+
+      <h3>Profile 2: SCEP or PKCS Certificate (Client Certificate — EAP-TLS only)</h3>
+      <p>
+        For EAP-TLS, each Mac needs a unique device certificate. Deploy a
+        <strong>SCEP certificate</strong> profile (or PKCS if your PKI uses PKCS#12
+        format). The SCEP profile dynamically requests and installs a certificate
+        from your CA on each enrolled Mac:
+      </p>
+      <ul>
+        <li>Intune → Devices → Configuration → Create → macOS → SCEP certificate</li>
+        <li>Configure the SCEP server URL (your NDES server, SCEPman endpoint, or Intune Cloud PKI URL)</li>
+        <li>Set Subject name format — typically <code>CN={{DeviceId}}</code> or <code>CN={{AADDeviceId}}</code> for device certificates, or <code>CN={{UserName}}</code> for user certificates</li>
+        <li>Set Subject Alternative Name — add <code>URI: {{DeviceId}}</code> to support ISE's certificate validation</li>
+        <li>Extended Key Usage: Client Authentication (OID 1.3.6.1.5.5.7.3.2)</li>
+        <li>Key storage provider: <strong>Store in Secure Enclave</strong> — the private key is generated inside and never leaves the Secure Enclave; this is the highest assurance option on Apple Silicon and T2 Macs</li>
+      </ul>
+
+      <div class="callout tip">
+        <div class="callout-icon">💡</div>
+        <div class="callout-body">
+          <div class="callout-title">Store private keys in the Secure Enclave</div>
+          <p>When the SCEP/PKCS profile is configured to store the key in the
+          <strong>Secure Enclave</strong> (available on Apple Silicon and T2 Macs),
+          the private key is bound to that specific device's hardware and cannot be
+          exported or copied. This means a stolen or decommissioned certificate
+          cannot be used from a different device — significantly stronger assurance
+          than software-stored keys.</p>
+        </div>
+      </div>
+
+      <h3>Profile 3: Wi-Fi or Wired 802.1x Profile</h3>
+      <p>
+        The 802.1x configuration itself is deployed as a <strong>Wi-Fi</strong> or
+        <strong>Wired Network</strong> profile in Intune:
+      </p>
+
+      <h4>Wireless 802.1x (Wi-Fi Profile)</h4>
+      <ul>
+        <li>Intune → Devices → Configuration → Create → macOS → Wi-Fi</li>
+        <li>Wi-Fi type: <strong>Enterprise</strong></li>
+        <li>SSID: your corporate SSID name</li>
+        <li>Security type: <strong>WPA2 Enterprise</strong> or <strong>WPA3 Enterprise</strong></li>
+        <li>EAP type: <strong>EAP-TLS</strong> (or PEAP if using credential-based auth)</li>
+        <li>Server Trust — Trusted server certificate names: the FQDN(s) on your RADIUS server certificate (e.g. <code>ise-psn.company.com</code>)</li>
+        <li>Trusted root certificates: select the Trusted Certificate profile deployed in Profile 1</li>
+        <li>Client Authentication — Identity certificate: select the SCEP/PKCS certificate profile from Profile 2</li>
+      </ul>
+
+      <h4>Wired 802.1x (Wired Network Profile)</h4>
+      <p>
+        For wired LAN ports, the configuration is essentially the same but uses the
+        <strong>Wired Network</strong> profile type. This is often overlooked in
+        802.1x deployments that focus only on Wi-Fi — wired ports in conference rooms,
+        open-plan offices, and common areas are equally at risk without port authentication.
+      </p>
+      <ul>
+        <li>Intune → Devices → Configuration → Create → macOS → Wired network</li>
+        <li>Authentication method: <strong>Certificate</strong> (for EAP-TLS) or <strong>Username and Password</strong> (for PEAP)</li>
+        <li>All certificate and server trust settings are identical to the Wi-Fi profile</li>
+      </ul>
+
+      <div class="callout warning">
+        <div class="callout-icon">⚠️</div>
+        <div class="callout-body">
+          <div class="callout-title">Profile deployment order matters</div>
+          <p>The 802.1x Wi-Fi or Wired profile references the certificate profiles by
+          their Intune object ID. If the 802.1x profile deploys before the certificate
+          profile has delivered the certificate, the supplicant will have no client
+          certificate to present and authentication will fail. Use Intune's
+          <strong>dependency</strong> configuration or deploy the certificate profiles
+          well in advance of the 802.1x profiles, and verify certificate presence on
+          devices before enabling strict 802.1x enforcement on the network infrastructure.</p>
+        </div>
+      </div>
+
+      <!-- ── Switch / AP Config ──────────────────────────── -->
+      <h2>Switch and AP Configuration</h2>
+
+      <h3>Cisco IOS Switch — 802.1x Port Configuration</h3>
+      <pre><code>! Global 802.1x configuration
+aaa new-model
+aaa authentication dot1x default group ISE-SERVERS
+aaa authorization network default group ISE-SERVERS
+aaa accounting dot1x default start-stop group ISE-SERVERS
+
+radius server ISE-PSN-1
+ address ipv4 10.10.10.50 auth-port 1812 acct-port 1813
+ key MySharedSecret
+
+aaa group server radius ISE-SERVERS
+ server name ISE-PSN-1
+ server name ISE-PSN-2
+
+! Enable 802.1x globally
+dot1x system-auth-control
+
+! Per-port configuration
+interface GigabitEthernet0/1
+ description Corporate Mac Port
+ switchport mode access
+ switchport access vlan 10
+ authentication host-mode single-host
+ authentication order dot1x mab
+ authentication priority dot1x mab
+ authentication port-control auto
+ authentication periodic
+ authentication timer reauthenticate server
+ dot1x pae authenticator
+ dot1x timeout tx-period 7
+ spanning-tree portfast
+ ip access-group ACL-DEFAULT in</code></pre>
+
+      <h3>MAC Authentication Bypass (MAB)</h3>
+      <p>
+        MAB is a fallback mechanism for devices that cannot perform 802.1x — printers,
+        IP phones, IoT sensors, and any device without an 802.1x supplicant. The switch
+        sends the device's MAC address to RADIUS as both the username and password.
+        ISE looks up the MAC address in its endpoint database and applies the appropriate
+        policy.
+      </p>
+      <p>
+        In the configuration above, <code>authentication order dot1x mab</code> means
+        the switch tries 802.1x first. If no EAPOL response is received within the
+        timeout, it falls back to MAB. For managed Macs, the goal is always to succeed
+        via 802.1x — MAB is not a fallback you want Macs to rely on, as it provides no
+        cryptographic identity assurance.
+      </p>
+
+      <h3>Cisco WLC / Catalyst Center Wireless</h3>
+      <pre><code>! On the WLC, the WLAN security settings for a WPA2-Enterprise SSID:
+! Security → Layer 2: WPA2 + 802.1x
+! Security → AAA Servers → RADIUS Auth Server: ISE PSN IP, shared secret
+! Advanced → Allow AAA Override: Enabled   (required for dynamic VLAN assignment)
+! Advanced → NAC State: ISE NAC           (for posture and CoA support)</code></pre>
+
+      <!-- ── Troubleshooting ─────────────────────────────── -->
+      <h2>Troubleshooting 802.1x on macOS</h2>
+
+      <h3>On the Mac</h3>
+      <pre><code># Check if the 802.1x supplicant is running
+ps aux | grep eap
+
+# View the system log for 802.1x events
+log show --predicate 'subsystem == "com.apple.network.EAP"' --last 1h --info
+
+# More verbose 802.1x logging
+log show --predicate 'process == "eapolclient"' --last 30m --debug
+
+# Check installed certificates in the System keychain
+security find-certificate -a /Library/Keychains/System.keychain | grep "labl"
+
+# Verify a specific certificate and its key
+security find-identity -v -p ssl-client /Library/Keychains/System.keychain
+
+# Check if 802.1x profile is installed
+profiles list | grep -i wifi</code></pre>
+
+      <h3>Common macOS 802.1x Failure Modes</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Symptom</th><th>Likely cause</th><th>Resolution</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Network connects but no IP address</td>
+              <td>RADIUS rejected the session; device placed in unauthorised state</td>
+              <td>Check ISE Live Logs for the failure reason; most common: certificate not trusted by ISE, or certificate expired</td>
+            </tr>
+            <tr>
+              <td>Keeps prompting for credentials</td>
+              <td>PEAP auth failing repeatedly; server cert not trusted by Mac</td>
+              <td>Verify the Trusted Certificate profile is deployed and the server FQDN matches</td>
+            </tr>
+            <tr>
+              <td>No 802.1x authentication attempt at all</td>
+              <td>Wi-Fi profile not deployed, or certificate not yet present</td>
+              <td>Check Intune profile deployment status; run <code>profiles list</code> on the Mac</td>
+            </tr>
+            <tr>
+              <td>Wired 802.1x not working after OS update</td>
+              <td>macOS update reset 802.1x settings or keychain access</td>
+              <td>Force Intune sync to re-deploy profiles; check System keychain for certificate</td>
+            </tr>
+            <tr>
+              <td>EAP-TLS fails with "certificate not found"</td>
+              <td>SCEP profile delivered cert to wrong keychain, or Secure Enclave binding failed</td>
+              <td>Check <code>security find-identity</code> output; re-deploy SCEP profile if needed</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>On the ISE Side</h3>
+      <p>
+        ISE's <strong>Live Logs</strong> (<strong>Operations → RADIUS → Live Logs</strong>)
+        is the primary troubleshooting tool. Every authentication attempt is logged with
+        a detailed reason for success or failure. Key fields to check:
+      </p>
+      <ul>
+        <li><strong>Authentication Status</strong> — Passed, Failed, or Dropped</li>
+        <li><strong>Failure Reason</strong> — specific error message (e.g. "12514 EAP-TLS failed SSL/TLS handshake because the client rejected the server certificate")</li>
+        <li><strong>Identity</strong> — the username or certificate CN that was presented</li>
+        <li><strong>Selected Authentication Policy / Authorisation Policy</strong> — which rule matched</li>
+        <li><strong>Authorisation Result</strong> — what VLAN or profile was assigned</li>
+      </ul>
+
+      <!-- ── Security Considerations ────────────────────── -->
+      <h2>Security Design Considerations</h2>
+
+      <h3>VLAN Segmentation</h3>
+      <p>
+        Use 802.1x authorisation results to enforce network segmentation beyond just
+        "allowed or denied":
+      </p>
+      <ul>
+        <li><strong>Corporate VLAN</strong> — fully managed, compliant Macs with valid EAP-TLS certificates</li>
+        <li><strong>Restricted VLAN</strong> — devices that authenticated but are flagged as non-compliant by Intune (via MDM integration in ISE); limited to specific services</li>
+        <li><strong>Remediation VLAN</strong> — devices that failed posture; access only to patch servers or remediation resources</li>
+        <li><strong>Guest VLAN</strong> — MAB fallback for printers and IoT, or unauthenticated devices in a captive portal flow; no access to corporate resources</li>
+        <li><strong>Quarantine VLAN</strong> — dynamically assigned via CoA when MDE identifies an active threat; blocks all lateral movement</li>
+      </ul>
+
+      <h3>Certificate Lifecycle</h3>
+      <p>
+        EAP-TLS is only as strong as your certificate management:
+      </p>
+      <ul>
+        <li>Set certificate validity periods to match device lifecycle — typically 1–2 years for device certificates</li>
+        <li>Ensure auto-renewal is configured in the SCEP profile (Intune will automatically request a new certificate before expiry)</li>
+        <li>Implement certificate revocation — either CRL (Certificate Revocation List) or OCSP. ISE must be able to check revocation status; a certificate that cannot be revoked cannot be rapidly invalidated when a device is compromised or stolen</li>
+        <li>Bind certificates to the device's Secure Enclave where possible — this makes the certificate non-exportable and ties it to specific hardware</li>
+      </ul>
+
+      <div class="callout danger">
+        <div class="callout-icon">🚨</div>
+        <div class="callout-body">
+          <div class="callout-title">A stale CRL breaks all EAP-TLS authentication</div>
+          <p>ISE and other RADIUS servers will reject client certificates if the CRL
+          endpoint is unreachable or the CRL has expired. This is a critical operational
+          risk: if your CA's CRL distribution point goes offline, every Mac on the
+          network will fail 802.1x authentication simultaneously. Ensure your CRL
+          infrastructure is highly available, and test the failure mode. Consider OCSP
+          as a more resilient alternative, or configure ISE to allow authentication to
+          proceed if revocation status cannot be determined (accepting the trade-off
+          against strict revocation checking).</p>
+        </div>
+      </div>
+
+      <div id="chapterNav"></div>
+    </div><!-- /content -->
+  </main>
+</div>
+
+<script src="nav.js"></script>
+</body>
+</html>

@@ -15,6 +15,8 @@ const CHAPTERS = [
   { num: '8',  title: 'Threats, Detection & Response',       href: 'chapter-08.html', group: 'Operations' },
   { num: '9',  title: 'Advanced Topics',                     href: 'chapter-09.html', group: 'Advanced' },
   { num: '10', title: 'Checklists & Reference',              href: 'chapter-10.html', group: 'Reference' },
+  { num: '11', title: '802.1x Network Security',            href: 'chapter-11.html', group: 'Network Security' },
+  { num: '12', title: 'VPN Deployment via Intune',          href: 'chapter-12.html', group: 'Network Security' },
 ];
 
 // ── Sidebar ────────────────────────────────────────────────────────────────

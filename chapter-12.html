@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ch 12: VPN Deployment via Intune | Modern macOS Security</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <button class="icon-btn" onclick="toggleSidebar()" title="Toggle navigation">
+    <svg width="17" height="13" viewBox="0 0 17 13" fill="none">
+      <rect width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="5.6" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+      <rect y="11.2" width="17" height="1.8" rx="0.9" fill="currentColor"/>
+    </svg>
+  </button>
+  <span class="topbar-title">Modern macOS Security</span>
+  <div class="topbar-spacer"></div>
+  <button class="theme-btn" onclick="toggleTheme()">
+    <span id="themeIcon">🌙</span>
+    <span id="themeLbl">Dark mode</span>
+  </button>
+</div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+
+  <main class="main">
+    <div class="read-progress"><div class="read-progress-fill" id="progressFill"></div></div>
+
+    <div class="content">
+
+      <div class="chapter-eyebrow">Chapter 12</div>
+      <h1>VPN Deployment via Intune</h1>
+      <p class="chapter-intro">
+        A VPN remains essential for protecting traffic between remote Macs and corporate
+        resources — whether that means a traditional on-premises data centre, a private
+        cloud environment, or specific SaaS services that require a known egress IP.
+        This chapter covers the VPN protocol and vendor landscape on macOS, how to
+        deploy and configure VPN profiles through Intune, certificate-based authentication,
+        split tunnelling, always-on VPN, and per-app VPN.
+      </p>
+
+      <!-- ── Why VPN on macOS ────────────────────────────── -->
+      <h2>Why VPN Still Matters on macOS</h2>
+      <p>
+        Zero Trust architectures have shifted some workloads away from traditional VPNs
+        — Microsoft 365, Azure, and Entra ID-protected applications are accessible
+        directly with Conditional Access enforcement. But VPN remains necessary for:
+      </p>
+      <ul>
+        <li>Access to on-premises resources not exposed via Azure AD Application Proxy or similar (legacy line-of-business systems, file shares, printers, internal web applications)</li>
+        <li>Protecting traffic on untrusted networks (public Wi-Fi, hotels, client sites) — particularly for traffic to cloud services that a zero-trust policy cannot fully cover</li>
+        <li>Enforcing a known egress IP for services that use IP allowlisting</li>
+        <li>Providing a secure tunnel for management traffic from Intune-enrolled Macs to on-premises management infrastructure</li>
+        <li>Compliance requirements mandating encrypted tunnels for specific categories of data</li>
+      </ul>
+      <p>
+        Intune's VPN profile capability lets you deploy VPN configuration to an entire
+        Mac fleet consistently — with certificate-based authentication, no user interaction
+        required for connection, and per-app or always-on behaviour where needed.
+      </p>
+
+      <!-- ── Supported VPN Types ────────────────────────── -->
+      <h2>VPN Types and Clients Supported on macOS</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>VPN Type / Client</th>
+              <th>Protocol</th>
+              <th>Intune profile support</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>IKEv2 (built-in)</strong></td>
+              <td>IKEv2/IPsec</td>
+              <td><span class="badge badge-green">Native profile</span></td>
+              <td>Recommended — no additional client app required; supports always-on and certificate auth</td>
+            </tr>
+            <tr>
+              <td><strong>Cisco AnyConnect / Secure Client</strong></td>
+              <td>TLS / DTLS</td>
+              <td><span class="badge badge-green">Custom VPN profile</span></td>
+              <td>Widely deployed; supports per-app VPN; requires Cisco Secure Client app deployed via Intune</td>
+            </tr>
+            <tr>
+              <td><strong>Palo Alto GlobalProtect</strong></td>
+              <td>IPsec / SSL</td>
+              <td><span class="badge badge-green">Custom VPN profile</span></td>
+              <td>Deep integration with Palo Alto NGFW; supports HIP (Host Information Profile) posture checks</td>
+            </tr>
+            <tr>
+              <td><strong>Pulse Secure / Ivanti Secure Access</strong></td>
+              <td>SSL / TLS</td>
+              <td><span class="badge badge-green">Custom VPN profile</span></td>
+              <td>Common in BYOD environments; supports per-app VPN</td>
+            </tr>
+            <tr>
+              <td><strong>Check Point Capsule VPN</strong></td>
+              <td>IPsec / SSL</td>
+              <td><span class="badge badge-green">Custom VPN profile</span></td>
+              <td>Integration with Check Point security gateway</td>
+            </tr>
+            <tr>
+              <td><strong>Zscaler Private Access (ZPA)</strong></td>
+              <td>TLS</td>
+              <td><span class="badge badge-green">Custom VPN profile</span></td>
+              <td>Zero Trust Network Access (ZTNA); not a traditional VPN — provides app-level access, not network-level tunnelling</td>
+            </tr>
+            <tr>
+              <td><strong>L2TP over IPsec (built-in)</strong></td>
+              <td>L2TP/IPsec</td>
+              <td><span class="badge badge-amber">Native profile</span></td>
+              <td>Legacy; PSK-based authentication is weak; prefer IKEv2</td>
+            </tr>
+            <tr>
+              <td><strong>WireGuard</strong></td>
+              <td>WireGuard</td>
+              <td><span class="badge badge-amber">Manual / script</span></td>
+              <td>No native Intune profile type; deploy via shell script; excellent performance and modern cryptography</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout tip">
+        <div class="callout-icon">💡</div>
+        <div class="callout-body">
+          <div class="callout-title">Prefer IKEv2 for new deployments</div>
+          <p>IKEv2 is built into macOS, requires no additional client software, supports
+          certificate-based authentication, enables always-on VPN, and performs well on
+          mobile/roaming connections due to MOBIKE (IKEv2 Mobility and Multihoming Protocol).
+          Unless you have a specific requirement for a third-party client's features
+          (per-app VPN, posture assessment, specific gateway integration), IKEv2 is
+          the cleanest, most manageable choice for a new Intune-managed deployment.</p>
+        </div>
+      </div>
+
+      <!-- ── VPN Auth Methods ───────────────────────────── -->
+      <h2>Authentication Methods</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Security</th>
+              <th>User interaction</th>
+              <th>Suitable for</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Certificate (EAP-TLS / machine cert)</strong></td>
+              <td><span class="badge badge-green">Highest</span></td>
+              <td>None — transparent</td>
+              <td>Always-on VPN, zero-touch connection</td>
+            </tr>
+            <tr>
+              <td><strong>Username + Password</strong></td>
+              <td><span class="badge badge-amber">Medium</span></td>
+              <td>Prompt on each connect</td>
+              <td>Simple deployments; BYOD where certs are unavailable</td>
+            </tr>
+            <tr>
+              <td><strong>Username + Password + MFA</strong></td>
+              <td><span class="badge badge-green">High</span></td>
+              <td>MFA prompt on each connect</td>
+              <td>High-security environments requiring human presence verification</td>
+            </tr>
+            <tr>
+              <td><strong>Pre-Shared Key (PSK)</strong></td>
+              <td><span class="badge badge-red">Low</span></td>
+              <td>None</td>
+              <td>Legacy only; a single compromised key breaks all connections</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ── IKEv2 Profile Deployment ───────────────────── -->
+      <h2>Deploying IKEv2 VPN via Intune</h2>
+      <p>
+        Deploying IKEv2 with certificate authentication via Intune requires three
+        profiles, similar to the 802.1x certificate chain described in Chapter 11.
+        They must be deployed together and in the correct dependency order.
+      </p>
+
+      <h3>Profile 1: Trusted Root Certificate</h3>
+      <p>
+        The Mac must trust the CA that issued the VPN gateway's server certificate.
+        Without this, the IKEv2 handshake will fail because the client will reject
+        the server's identity.
+      </p>
+      <ul>
+        <li>Intune → Devices → Configuration → Create → macOS → <strong>Trusted certificate</strong></li>
+        <li>Upload the Root CA certificate (or Issuing CA if the Root is already trusted)</li>
+        <li>Assign to the same group as the VPN profile</li>
+      </ul>
+
+      <h3>Profile 2: SCEP Client Certificate</h3>
+      <p>
+        For certificate-based client authentication (EAP-TLS or machine certificate),
+        deploy a SCEP profile to issue each Mac a unique identity certificate:
+      </p>
+      <ul>
+        <li>Intune → Devices → Configuration → Create → macOS → <strong>SCEP certificate</strong></li>
+        <li>Subject name: <code>CN={{DeviceId}}</code> for device certs or <code>CN={{UserPrincipalName}}</code> for user certs</li>
+        <li>SANs: <code>URI: {{DeviceId}}</code> and/or <code>RFC 822 Name: {{UserPrincipalName}}</code></li>
+        <li>Extended Key Usage: <strong>Client Authentication</strong></li>
+        <li>Key storage: <strong>Secure Enclave</strong> — private key generated and stored in hardware, non-exportable</li>
+        <li>Certificate validity: 1–2 years; Intune auto-renews at 80% of validity</li>
+      </ul>
+
+      <h3>Profile 3: VPN Profile</h3>
+      <p>
+        The VPN profile ties everything together:
+      </p>
+      <ul>
+        <li>Intune → Devices → Configuration → Create → macOS → <strong>VPN</strong></li>
+        <li>Connection type: <strong>IKEv2</strong></li>
+        <li>Connection name: displayed to the user in System Settings</li>
+        <li>Server address: your VPN gateway FQDN or IP</li>
+        <li>Remote identifier: the identity on the VPN gateway's certificate (typically its FQDN or SubjectAltName)</li>
+        <li>Local identifier: the identity on the Mac's client certificate (e.g. <code>{{DeviceId}}</code> or <code>{{UserPrincipalName}}</code>)</li>
+        <li>Authentication method: <strong>Certificate</strong></li>
+        <li>Identity certificate: select the SCEP profile from Profile 2</li>
+        <li>Server certificate issuer common name: the CN of the CA that issued the gateway certificate</li>
+      </ul>
+
+      <h4>Example IKEv2 Profile Settings (Intune JSON / Settings Catalog)</h4>
+      <pre><code>{
+  "connectionName": "Corporate VPN",
+  "connectionType": "IKEv2",
+  "server": {
+    "address": "vpn.company.com",
+    "description": "Corporate Gateway"
+  },
+  "authenticationMethod": "certificate",
+  "enableSplitTunneling": true,
+  "splitTunnelingRoutes": [
+    { "address": "10.0.0.0",   "prefixSize": 8  },
+    { "address": "172.16.0.0", "prefixSize": 12 },
+    { "address": "192.168.0.0","prefixSize": 16 }
+  ],
+  "enableAlwaysOn": false,
+  "disconnectOnIdle": true,
+  "disconnectOnIdleTimerMinutes": 30,
+  "ikev2Settings": {
+    "localIdentifier":         "DeviceID",
+    "remoteIdentifier":        "vpn.company.com",
+    "securityAssociationParameters": {
+      "encryptionAlgorithm":   "AES256",
+      "integrityAlgorithm":    "SHA2_256",
+      "diffieHellmanGroup":    "ECP384"
+    },
+    "childSecurityAssociation": {
+      "encryptionAlgorithm":   "AES256GCM",
+      "integrityAlgorithm":    "SHA2_256",
+      "diffieHellmanGroup":    "ECP384"
+    },
+    "disableMobility":         false,
+    "enableRevocationCheck":   true
+  }
+}</code></pre>
+
+      <!-- ── Third-Party Clients ────────────────────────── -->
+      <h2>Deploying Third-Party VPN Clients via Intune</h2>
+
+      <h3>Cisco Secure Client (AnyConnect)</h3>
+      <p>
+        Cisco Secure Client (formerly AnyConnect) requires both the app and a
+        configuration profile. The general deployment flow:
+      </p>
+      <ol class="steps">
+        <li>
+          <strong>Deploy the Cisco Secure Client app</strong> — add as a macOS LOB app
+          or VPP app in Intune. Assign as Required to your target group.
+        </li>
+        <li>
+          <strong>Deploy the VPN profile</strong> — use the Custom VPN profile type in
+          Intune with the Cisco AnyConnect bundle identifier
+          (<code>com.cisco.anyconnect.macos.acsockext</code>). Configure the gateway
+          address, group policy, and authentication settings.
+        </li>
+        <li>
+          <strong>Deploy System Extension approval</strong> — Cisco Secure Client uses
+          a system extension. Pre-approve it via a System Extensions profile in Intune
+          so users are not prompted.
+        </li>
+        <li>
+          <strong>Deploy PPPC profile</strong> — Cisco Secure Client requires Full Disk
+          Access for some features; pre-approve via a Privacy Preferences profile.
+        </li>
+        <li>
+          <strong>Deploy certificates</strong> — if using certificate authentication,
+          deploy the CA cert (Trusted Certificate) and client cert (SCEP) as with
+          IKEv2 above.
+        </li>
+      </ol>
+
+      <h3>Palo Alto GlobalProtect</h3>
+      <p>
+        GlobalProtect integrates VPN access with the Palo Alto NGFW's security policy.
+        A unique feature is the <strong>Host Information Profile (HIP)</strong> — a
+        posture assessment that checks the connecting Mac's security status (OS version,
+        disk encryption, antivirus status) and applies a gateway policy based on the result.
+        Integration with Intune MDM allows HIP to check compliance status directly.
+      </p>
+      <p>Deployment pattern:</p>
+      <ul>
+        <li>Deploy GlobalProtect app via Intune (PKG or VPP)</li>
+        <li>Configure the GlobalProtect gateway portal address in the Intune VPN profile (Custom VPN type, bundle ID: <code>com.paloaltonetworks.globalprotect.vpn.macos</code>)</li>
+        <li>Pre-approve the system extension (<code>com.paloaltonetworks.gpd.macos</code>) via an Intune System Extensions profile</li>
+        <li>Configure HIP matching policies on the GlobalProtect gateway to enforce posture requirements</li>
+        <li>Deploy client certificates via SCEP for certificate-based authentication</li>
+      </ul>
+
+      <!-- ── Split Tunnelling ────────────────────────────── -->
+      <h2>Split Tunnelling</h2>
+      <p>
+        Split tunnelling controls which network traffic goes through the VPN tunnel and
+        which goes directly to the internet from the Mac's local connection.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Mode</th>
+              <th>What it does</th>
+              <th>Pros</th>
+              <th>Cons</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Full tunnel (no split)</strong></td>
+              <td>All traffic goes through the VPN — internet and corporate</td>
+              <td>Maximum visibility and control; consistent security policy</td>
+              <td>Higher VPN gateway load; slower internet access; increases costs</td>
+            </tr>
+            <tr>
+              <td><strong>Split tunnel — include routes</strong></td>
+              <td>Only traffic to specified networks (corporate subnets) goes through VPN; all other internet traffic goes direct</td>
+              <td>Lower gateway load; faster internet for users; scales better</td>
+              <td>Reduced visibility into user internet traffic; DLP gap for data going direct</td>
+            </tr>
+            <tr>
+              <td><strong>Split tunnel — exclude routes</strong></td>
+              <td>All traffic through VPN <em>except</em> specified destinations (e.g. Microsoft 365 IPs, CDNs)</td>
+              <td>Good balance — high-bandwidth cloud traffic bypasses VPN; corporate traffic protected</td>
+              <td>Maintenance overhead of exclusion lists; Microsoft publishes endpoint lists for this purpose</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout info">
+        <div class="callout-icon">ℹ️</div>
+        <div class="callout-body">
+          <div class="callout-title">Microsoft 365 and split tunnelling</div>
+          <p>Microsoft explicitly recommends split tunnelling for Microsoft 365 traffic,
+          publishing an up-to-date list of IP ranges and FQDNs to exclude from VPN tunnels.
+          Routing Teams, SharePoint, and Exchange Online through a VPN gateway adds
+          latency and capacity requirements without security benefit — those services
+          already use strong TLS and Conditional Access. Use the
+          <strong>exclude routes</strong> model and subscribe to the
+          <a href="https://docs.microsoft.com/en-us/microsoft-365/enterprise/microsoft-365-vpn-split-tunnel" target="_blank" rel="noopener">Microsoft 365 VPN split tunnel guidance</a>.</p>
+        </div>
+      </div>
+
+      <h3>Configuring Split Tunnelling in Intune (IKEv2)</h3>
+      <p>
+        In the Intune VPN profile, enable split tunnelling and provide the list of
+        on-premises subnets to route through the tunnel. Traffic to any other destination
+        goes directly from the Mac's local interface:
+      </p>
+      <pre><code># Example split tunnel routes for an on-premises environment:
+# Route corporate subnets through VPN:
+10.0.0.0/8       → VPN tunnel   (all RFC1918 10.x addresses)
+172.16.0.0/12    → VPN tunnel   (RFC1918 172.x range)
+192.168.1.0/24   → VPN tunnel   (head-office LAN)
+
+# Everything else → direct internet (no VPN)
+# Including: Microsoft 365, Google, Zoom, internet browsing</code></pre>
+
+      <!-- ── Always-On VPN ───────────────────────────────── -->
+      <h2>Always-On VPN</h2>
+      <p>
+        Always-on VPN (sometimes called "auto-connect VPN") establishes and maintains
+        a VPN tunnel automatically whenever the Mac is connected to a non-corporate
+        network. The user never needs to manually connect — the tunnel is always present
+        when the device is not on-premises.
+      </p>
+      <p>
+        macOS supports always-on VPN via IKEv2 with <strong>On Demand</strong> rules.
+        These rules evaluate the current network and decide whether to connect or
+        disconnect the VPN:
+      </p>
+
+      <h3>On Demand Rules</h3>
+      <pre><code># Example On Demand rules (deployed via Intune VPN profile):
+# 1. If connected to a corporate SSID → disconnect (already on-premises)
+OnDemandRules:
+  - Action: Disconnect
+    SSIDMatch:
+      - "Corporate-WiFi"
+      - "Corp-5GHz"
+
+# 2. If DNS can resolve an internal hostname → disconnect (on-premises wired)
+  - Action: Disconnect
+    DNSDomainMatch:
+      - "corp.company.com"
+    DNSSearchDomainMatch:
+      - "company.local"
+
+# 3. Everything else → always connect
+  - Action: Connect</code></pre>
+
+      <div class="callout warning">
+        <div class="callout-icon">⚠️</div>
+        <div class="callout-body">
+          <div class="callout-title">Always-on VPN requires reliable certificate authentication</div>
+          <p>Always-on VPN is only practical with certificate-based authentication —
+          a username/password prompt every time the Mac leaves the office or moves
+          between networks is disruptive and will lead users to disable it. Ensure
+          the client certificate is deployed via SCEP before enabling always-on
+          rules, and that auto-renewal is configured so the certificate never expires
+          silently, breaking the always-on connection.</p>
+        </div>
+      </div>
+
+      <!-- ── Per-App VPN ─────────────────────────────────── -->
+      <h2>Per-App VPN</h2>
+      <p>
+        Per-app VPN routes only traffic from specified applications through the tunnel,
+        leaving all other app traffic on the direct internet connection. This is the
+        most granular split tunnelling model — instead of routing by destination IP,
+        you route by application identity.
+      </p>
+      <p>
+        Per-app VPN on macOS is supported by several third-party clients including
+        Cisco Secure Client and Ivanti Secure Access. It requires:
+      </p>
+      <ul>
+        <li>A VPN client that supports the per-app VPN capability on macOS</li>
+        <li>The VPN profile to specify per-app VPN = enabled and reference the client's
+        provider bundle identifier</li>
+        <li>App-to-VPN association — in Intune, the apps that should use the VPN
+        are configured with a VPN reference, or the VPN profile includes a list of
+        associated app bundle IDs</li>
+      </ul>
+
+      <h3>Use Cases for Per-App VPN</h3>
+      <ul>
+        <li>BYOD environments — route only corporate apps through the VPN, leaving personal browsing and apps entirely off the corporate network (and out of the employer's visibility)</li>
+        <li>Line-of-business apps that must reach on-premises resources, without routing Microsoft 365 or general internet traffic through the gateway</li>
+        <li>Reducing VPN gateway load by limiting tunnelled traffic to specific high-value applications</li>
+      </ul>
+
+      <!-- ── WireGuard ──────────────────────────────────── -->
+      <h2>WireGuard via Intune</h2>
+      <p>
+        WireGuard is a modern, high-performance VPN protocol with a simple codebase,
+        strong cryptography (ChaCha20, Curve25519, BLAKE2s), and significantly faster
+        handshake than IKEv2. It does not have a native Intune profile type, but can
+        be deployed to managed Macs using a combination of:
+      </p>
+      <ol>
+        <li>The <strong>WireGuard app</strong> deployed via Intune as a required VPP or LOB app</li>
+        <li>A <strong>Shell Script</strong> in Intune that writes the WireGuard configuration file to <code>/etc/wireguard/wg0.conf</code> and loads the tunnel</li>
+      </ol>
+
+      <pre><code>#!/bin/bash
+# Example Intune shell script to configure WireGuard
+# Note: private key should be retrieved from a secrets management service,
+# not hardcoded in the script — this is illustrative only.
+
+WG_CONF="/etc/wireguard/wg0.conf"
+
+cat > "$WG_CONF" &lt;&lt;EOF
+[Interface]
+PrivateKey = &lt;device-specific-private-key&gt;
+Address = 10.200.0.x/24
+DNS = 10.0.0.53
+
+[Peer]
+PublicKey = &lt;server-public-key&gt;
+AllowedIPs = 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
+Endpoint = vpn.company.com:51820
+PersistentKeepalive = 25
+EOF
+
+chmod 600 "$WG_CONF"
+
+# Load the WireGuard interface
+wg-quick up wg0
+
+# Optionally configure a LaunchDaemon to bring up on boot
+# ... (LaunchDaemon plist configuration here)</code></pre>
+
+      <div class="callout warning">
+        <div class="callout-icon">⚠️</div>
+        <div class="callout-body">
+          <div class="callout-title">Key management for WireGuard at scale</div>
+          <p>WireGuard requires unique per-device key pairs. Managing these at scale
+          without a dedicated key management solution becomes operationally complex.
+          Each device's public key must be registered on the WireGuard server before
+          the tunnel can connect. Consider using a WireGuard management platform
+          (such as Tailscale, Netbird, or Firezone) that automates key distribution
+          and device registration — these have native macOS app support and can be
+          deployed via Intune more cleanly than raw WireGuard.</p>
+        </div>
+      </div>
+
+      <!-- ── Troubleshooting ─────────────────────────────── -->
+      <h2>Troubleshooting VPN on macOS</h2>
+
+      <h3>Diagnostic Commands</h3>
+      <pre><code># Check current VPN connection status
+scutil --nc list
+
+# Show detailed status for a specific VPN service
+scutil --nc status "VPN Service Name"
+
+# Show routing table (verify VPN routes are in place)
+netstat -rn
+
+# Show current network interface addresses
+ifconfig | grep -A 5 utun
+
+# VPN-related Unified Log entries
+log show --predicate 'subsystem == "com.apple.networkextension"' --last 1h --info
+log show --predicate 'subsystem == "com.apple.nesessionmanager"' --last 1h --info
+
+# IKEv2 specific logs
+log show --predicate 'subsystem == "com.apple.network.IKEv2"' --last 1h --debug
+
+# Check VPN profiles installed via Intune
+profiles list | grep -i vpn
+
+# Check for installed certificates used by VPN
+security find-identity -v -p ssl-client</code></pre>
+
+      <h3>Common Failures and Resolutions</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Symptom</th><th>Likely cause</th><th>Resolution</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>VPN connects but no traffic passes</td>
+              <td>Split tunnel routes missing or incorrect; routing conflict</td>
+              <td>Check <code>netstat -rn</code> for VPN routes; verify split tunnel config in Intune profile</td>
+            </tr>
+            <tr>
+              <td>IKEv2 authentication fails</td>
+              <td>Client certificate not trusted by gateway; mismatched identifiers</td>
+              <td>Verify client cert is in System keychain; check local/remote identifier match between profile and gateway config</td>
+            </tr>
+            <tr>
+              <td>VPN connects but drops after ~60 seconds</td>
+              <td>MOBIKE (IKEv2 roaming) not supported by gateway; DPD (Dead Peer Detection) mismatch</td>
+              <td>Check gateway IKEv2 MOBIKE support; adjust DPD timer settings</td>
+            </tr>
+            <tr>
+              <td>Always-on fails to reconnect after wake from sleep</td>
+              <td>On Demand rules not matching current network; certificate expired</td>
+              <td>Check On Demand rule logic; verify certificate validity</td>
+            </tr>
+            <tr>
+              <td>VPN profile shows in Intune but not on Mac</td>
+              <td>Profile deployment failure; dependent certificate profile not yet applied</td>
+              <td>Check Intune device configuration profile status; force sync via Company Portal</td>
+            </tr>
+            <tr>
+              <td>Third-party client installed but VPN doesn't connect</td>
+              <td>System extension not approved; PPPC profile not applied</td>
+              <td>Check System Settings → Privacy &amp; Security → Extensions; verify Intune profile assignment</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ── Security Considerations ────────────────────── -->
+      <h2>VPN Security Design Considerations</h2>
+
+      <h3>Certificate Binding to Hardware</h3>
+      <p>
+        As with 802.1x, configuring the SCEP profile to store keys in the
+        <strong>Secure Enclave</strong> means the VPN client certificate is bound to
+        the specific Mac that was issued it. The certificate cannot be extracted and
+        used on a different device — even by an attacker with full root access. This
+        means that if a device is stolen but the attacker tries to use the certificate
+        from a different machine, the authentication will fail because the Secure
+        Enclave is not present.
+      </p>
+
+      <h3>VPN Certificate Revocation</h3>
+      <p>
+        When a Mac is offboarded from Intune (employee departure, device loss), the
+        Intune SCEP certificate should be revoked automatically. Ensure:
+      </p>
+      <ul>
+        <li>Your CA is configured to revoke certificates when Intune unenrolls or retires a device</li>
+        <li>Your VPN gateway is configured to check certificate revocation status (CRL or OCSP) on each connection attempt</li>
+        <li>Revocation checking is not bypassed by the gateway — an unenrolled device should fail to connect within minutes of the certificate being revoked</li>
+      </ul>
+
+      <h3>Cryptographic Strength</h3>
+      <p>
+        For IKEv2, configure strong cipher suites on both the Mac (via the Intune profile)
+        and the gateway:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>IKE Phase</th><th>Recommended</th><th>Avoid</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>IKE SA Encryption</td>
+              <td>AES-256-GCM, AES-256-CBC</td>
+              <td>3DES, AES-128, RC4</td>
+            </tr>
+            <tr>
+              <td>IKE SA Integrity</td>
+              <td>SHA-256, SHA-384, SHA-512</td>
+              <td>MD5, SHA-1</td>
+            </tr>
+            <tr>
+              <td>Diffie-Hellman Group</td>
+              <td>DH Group 19 (ECP-256), 20 (ECP-384), 21 (ECP-521)</td>
+              <td>DH Groups 1, 2, 5 (MODP-768 to MODP-1536)</td>
+            </tr>
+            <tr>
+              <td>Child SA Encryption</td>
+              <td>AES-256-GCM (provides AEAD — no separate integrity needed)</td>
+              <td>3DES, NULL encryption</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Conditional Access and VPN</h3>
+      <p>
+        In a Microsoft-centric environment, consider whether VPN access itself should
+        be gated by Conditional Access. While Intune-managed VPN profiles naturally
+        land on managed Macs, you can add an additional layer by requiring:
+      </p>
+      <ul>
+        <li>The Mac must be Intune-compliant to receive the VPN profile in the first place (gated by the profile assignment to a compliant device group)</li>
+        <li>If the VPN gateway supports Azure AD authentication (SAML/OAuth), Conditional Access can require MFA and device compliance before issuing the VPN authentication token</li>
+        <li>Use MDE's risk level in the Intune compliance policy — a Mac with an active threat is marked non-compliant, which removes the VPN profile assignment, terminating VPN access until the threat is resolved</li>
+      </ul>
+
+      <div id="chapterNav"></div>
+    </div><!-- /content -->
+  </main>
+</div>
+
+<script src="nav.js"></script>
+</body>
+</html>

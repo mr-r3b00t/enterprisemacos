@@ -35,13 +35,29 @@
       <div class="chapter-eyebrow">Chapter 6</div>
       <h1>Microsoft Defender for Endpoint on macOS</h1>
       <p class="chapter-intro">
-        Microsoft Defender for Endpoint (MDE) is an enterprise endpoint security platform
-        that extends across Windows, macOS, Linux, iOS, and Android. On macOS, it provides
-        antivirus scanning, endpoint detection and response (EDR), vulnerability management,
-        and network protection — all reporting into the Microsoft 365 Defender portal.
+        Microsoft Defender for Endpoint (MDE) is Microsoft's enterprise endpoint security
+        platform, covering antivirus, EDR, vulnerability management, and network protection
+        on macOS. Getting the deployment right requires a specific set of configuration
+        profiles deployed in a specific order — this chapter walks through every step,
+        with exact bundle identifiers, payload types, and XML content sourced directly
+        from Microsoft's official documentation.
       </p>
 
-      <!-- ── What MDE Provides ───────────────────────────── -->
+      <div class="callout info">
+        <div class="callout-icon">📄</div>
+        <div class="callout-body">
+          <div class="callout-title">Official Microsoft references</div>
+          <p>This chapter is built from and cross-references two authoritative Microsoft sources:</p>
+          <ul>
+            <li><a href="https://learn.microsoft.com/en-us/defender-endpoint/mac-sysext-policies" target="_blank" rel="noopener">New configuration profiles for macOS Big Sur and newer — System Extension Policies</a></li>
+            <li><a href="https://learn.microsoft.com/en-us/defender-endpoint/mac-install-with-intune" target="_blank" rel="noopener">Intune-based deployment for Microsoft Defender for Endpoint on macOS</a></li>
+          </ul>
+          <p style="margin-top:8px">Ready-made <code>.mobileconfig</code> files for all profiles are maintained in the
+          <a href="https://github.com/microsoft/mdatp-xplat/tree/master/macos/mobileconfig/profiles" target="_blank" rel="noopener">microsoft/mdatp-xplat GitHub repository</a>.</p>
+        </div>
+      </div>
+
+      <!-- ── Capabilities ───────────────────────────────── -->
       <h2>What MDE Provides on macOS</h2>
 
       <div class="table-wrap">
@@ -52,329 +68,773 @@
           <tbody>
             <tr>
               <td><strong>Antivirus (MDAV)</strong></td>
-              <td>Real-time, on-access scanning for malware. Cloud-delivered protection for zero-day detection. Scheduled and on-demand scans.</td>
+              <td>Real-time, on-access file scanning. Cloud-delivered protection. Scheduled and on-demand scans. XProtect-complementary, not a replacement.</td>
             </tr>
             <tr>
               <td><strong>EDR</strong></td>
-              <td>Continuous behavioural telemetry collection. Detection of malicious activity, lateral movement, and fileless attacks. Investigation timeline and hunting capabilities.</td>
+              <td>Continuous behavioural telemetry to the Microsoft 365 Defender portal. Detection of malicious activity, lateral movement, and fileless attacks. 30-day investigation timeline.</td>
             </tr>
             <tr>
               <td><strong>Threat &amp; Vulnerability Management (TVM)</strong></td>
-              <td>Inventory of software vulnerabilities on the device. Risk scoring. Remediation recommendations integrated with Intune.</td>
+              <td>Software inventory and CVE mapping across the fleet. Risk-scored remediation recommendations. Integrates with Intune for remediation task creation.</td>
             </tr>
             <tr>
               <td><strong>Network Protection</strong></td>
-              <td>Blocks connections to known malicious IP addresses and domains at the network level. Requires Full Disk Access.</td>
+              <td>Blocks outbound connections to known malicious IPs and domains at the network layer. Requires Full Disk Access. Enforced via the network extension.</td>
             </tr>
             <tr>
               <td><strong>Web Content Filtering</strong></td>
-              <td>Category-based URL filtering — blocks access to defined categories (gambling, adult content, known malware sites) for all browsers.</td>
+              <td>Category-based URL filtering across all browsers. Applied via the network extension.</td>
             </tr>
             <tr>
               <td><strong>Device Isolation</strong></td>
-              <td>Remotely isolate a compromised Mac, cutting all network access except to the Defender service, enabling investigation while containing the threat.</td>
+              <td>Remotely sever all network access from the Defender portal except the MDE channel itself — containing a compromise while keeping telemetry flowing.</td>
+            </tr>
+            <tr>
+              <td><strong>Live Response</strong></td>
+              <td>Remote shell access to the device from the Defender portal for live investigation and remediation without needing physical or RDP access.</td>
             </tr>
           </tbody>
         </table>
       </div>
 
       <!-- ── Architecture ───────────────────────────────── -->
-      <h2>How MDE Works on macOS</h2>
+      <h2>System Extension Architecture</h2>
       <p>
-        MDE on macOS runs as a set of system extensions and agents rather than as a
-        kernel extension (KEXT). This is the modern, Apple-preferred architecture for
-        security software — system extensions run in user space with privileged capabilities
-        granted by macOS, rather than inside the kernel where a bug could cause a kernel panic.
+        MDE on macOS runs entirely as <strong>System Extensions</strong> — not kernel
+        extensions (KEXTs). Apple deprecated kernel extensions from macOS Big Sur onwards.
+        System extensions run in user space with privileged, sandboxed capabilities granted
+        by macOS, rather than inside the kernel where a flaw could cause a panic or be
+        exploited to compromise the entire OS.
       </p>
-      <p>
-        The main components are:
-      </p>
-      <ul>
-        <li><strong>wdavdaemon</strong> — the main MDE daemon, responsible for scanning and telemetry collection</li>
-        <li><strong>wdavdaemon_enterprise</strong> — handles enterprise-specific functions including EDR telemetry</li>
-        <li><strong>Microsoft Defender.app</strong> — the user-facing application with status and scan controls</li>
-        <li><strong>System Extensions</strong> — MDE registers system extensions that handle real-time file access scanning and network filtering</li>
-      </ul>
+      <p>MDE registers two system extensions, both signed with Apple Team ID <code>UBF8T346G9</code>:</p>
 
-      <h3>Required Permissions</h3>
-      <p>
-        MDE requires several macOS permissions to operate fully. In enterprise deployments,
-        these are pre-approved via Intune configuration profiles so that users are never
-        prompted for them:
-      </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Permission</th><th>Required for</th><th>How to pre-approve</th></tr>
+            <tr><th>Bundle Identifier</th><th>Team ID</th><th>Role</th></tr>
           </thead>
           <tbody>
             <tr>
-              <td>Full Disk Access</td>
-              <td>On-access file scanning, network protection</td>
-              <td>PPPC profile in Intune (Privacy Preferences)</td>
+              <td><code>com.microsoft.wdav.epsext</code></td>
+              <td><code>UBF8T346G9</code></td>
+              <td>Endpoint Security Extension — real-time file scanning via the Apple Endpoint Security Framework (ESF). Also requires Full Disk Access (TCC).</td>
             </tr>
             <tr>
-              <td>System Extension approval</td>
-              <td>Real-time protection and network filter</td>
-              <td>System Extensions profile in Intune</td>
-            </tr>
-            <tr>
-              <td>Network Content Filter</td>
-              <td>Network protection and web content filtering</td>
-              <td>Web Content Filter profile in Intune</td>
-            </tr>
-            <tr>
-              <td>Accessibility (optional)</td>
-              <td>Some UI-level detection capabilities</td>
-              <td>PPPC profile if needed</td>
+              <td><code>com.microsoft.wdav.netext</code></td>
+              <td><code>UBF8T346G9</code></td>
+              <td>Network Extension — socket-level traffic inspection for network protection, web content filtering, and EDR network telemetry. Uses the <code>com.apple.webcontent-filter</code> payload type.</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <!-- ── Deployment via Intune ──────────────────────── -->
-      <h2>Deploying MDE via Intune</h2>
       <p>
-        The recommended deployment path for MDE on managed Macs is via Intune, using the
-        Microsoft-provided deployment packages and configuration profiles.
+        Because these are system extensions (not kernel extensions), macOS will prompt the
+        user to approve them unless an MDM-deployed configuration profile pre-approves them.
+        In a managed deployment, that approval must be in place <em>before</em> MDE is
+        installed — otherwise users see a "System Extension Blocked" notification and
+        real-time protection will not start.
       </p>
 
-      <h3>Prerequisites</h3>
+      <!-- ── Prerequisites ─────────────────────────────── -->
+      <h2>Prerequisites</h2>
       <ul>
-        <li>Microsoft 365 E3/E5, or Defender for Endpoint Plan 1/2 licence for each device</li>
-        <li>Intune-enrolled Mac (see Chapter 5)</li>
-        <li>Microsoft 365 Defender portal access (<a href="https://security.microsoft.com" target="_blank" rel="noopener">security.microsoft.com</a>)</li>
+        <li>Microsoft 365 E3/E5, Microsoft Defender for Endpoint Plan 1 or Plan 2 licence for each device</li>
+        <li>macOS 11 (Big Sur) or later — macOS 12 (Monterey) or later recommended</li>
+        <li>Mac enrolled in Microsoft Intune (see Chapter 5); ADE/supervised enrollment strongly preferred</li>
+        <li>Access to the <a href="https://security.microsoft.com" target="_blank" rel="noopener">Microsoft 365 Defender portal</a> with Security Administrator role</li>
+        <li>Access to the <a href="https://intune.microsoft.com" target="_blank" rel="noopener">Microsoft Intune admin centre</a></li>
       </ul>
 
-      <h3>Deployment Steps</h3>
-      <ol class="steps">
-        <li>
-          <div>
-            <strong>Onboard the tenant</strong> — in the Microsoft 365 Defender portal,
-            go to Settings → Endpoints → Device Management → Onboarding. Select macOS and
-            download the onboarding package.
-          </div>
-        </li>
-        <li>
-          <div>
-            <strong>Create the required configuration profiles in Intune</strong>:
-            <ul style="margin-top:8px">
-              <li>System Extensions profile — approves MDE system extensions</li>
-              <li>Network Filter profile — enables the content filtering extension</li>
-              <li>PPPC profile — grants Full Disk Access to MDE processes</li>
-              <li>Notifications profile — allows MDE alerts to display to users</li>
-              <li>MDE preferences profile — the <code>com.microsoft.wdav</code> configuration</li>
-            </ul>
-          </div>
-        </li>
-        <li>
-          <div>
-            <strong>Deploy the MDE application</strong> — add Microsoft Defender for
-            Endpoint as a macOS app in Intune (from the Microsoft Defender for Endpoint
-            download in the Defender portal, or directly from the Mac App Store as a
-            managed app). Assign as Required to your target device group.
-          </div>
-        </li>
-        <li>
-          <div>
-            <strong>Deploy the onboarding profile</strong> — upload the onboarding package
-            downloaded from the Defender portal as a Shell Script in Intune. This registers
-            the device with the Defender service and links it to your organisation's tenant.
-          </div>
-        </li>
-        <li>
-          <div>
-            <strong>Verify in the portal</strong> — devices appear in the Microsoft 365
-            Defender portal under Assets → Devices within minutes of onboarding. Check that
-            the sensor health status shows "Active".
-          </div>
-        </li>
-      </ol>
+      <div class="callout danger">
+        <div class="callout-icon">🚨</div>
+        <div class="callout-body">
+          <div class="callout-title">Deploy profiles before deploying the app — order is critical</div>
+          <p>Microsoft explicitly states that configuration profiles must be deployed in
+          the order listed below (Steps 1–11) before publishing the MDE application
+          (Step 12). If the app installs before the system extension approval profile
+          is in place, users will receive a system prompt and real-time protection
+          will be blocked. For ADE-enrolled devices, the profile chain should apply
+          during zero-touch setup, before the user reaches the desktop.</p>
+        </div>
+      </div>
 
-      <!-- ── MDE Configuration ──────────────────────────── -->
-      <h2>Configuring MDE via Intune</h2>
+      <!-- ── Deployment Overview Table ─────────────────── -->
+      <h2>Deployment Overview</h2>
       <p>
-        MDE's behaviour is controlled by a configuration profile targeting the
-        <code>com.microsoft.wdav</code> preference domain. Deploy this as a Custom
-        configuration profile in Intune (Settings Catalog → search "Defender"). Key settings:
+        A complete MDE deployment to macOS via Intune requires the following profiles
+        and packages, in order. Each is detailed in the sections below.
       </p>
 
-      <pre><code>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
-&lt;!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" ...&gt;
-&lt;plist version="1.0"&gt;
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Profile / Package</th><th>File / Profile type</th><th>Key bundle identifier</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td>System Extensions</td><td>Settings Catalog — System Extensions</td><td><code>com.microsoft.wdav.epsext</code>, <code>com.microsoft.wdav.netext</code></td></tr>
+            <tr><td>2</td><td>Network Filter (Content Filter)</td><td>Custom — <code>netfilter.mobileconfig</code></td><td><code>com.microsoft.wdav.netext</code></td></tr>
+            <tr><td>3</td><td>Full Disk Access (PPPC)</td><td>Custom — <code>fulldisk.mobileconfig</code></td><td><code>com.microsoft.wdav.epsext</code></td></tr>
+            <tr><td>4</td><td>Background Services</td><td>Custom — <code>background_services.mobileconfig</code></td><td><code>com.microsoft.wdav</code></td></tr>
+            <tr><td>5</td><td>Notifications</td><td>Custom — <code>notif.mobileconfig</code></td><td><code>com.microsoft.wdav.tray</code></td></tr>
+            <tr><td>6</td><td>Accessibility Settings</td><td>Custom — <code>accessibility.mobileconfig</code></td><td><code>com.microsoft.dlp.daemon</code></td></tr>
+            <tr><td>7</td><td>Bluetooth Permissions</td><td>Custom — <code>bluetooth.mobileconfig</code></td><td><code>com.microsoft.dlp.agent</code></td></tr>
+            <tr><td>8</td><td>Microsoft AutoUpdate (MAU)</td><td>Custom — <code>com.microsoft.autoupdate2.mobileconfig</code></td><td><code>com.microsoft.autoupdate2</code></td></tr>
+            <tr><td>9</td><td>MDE Configuration Settings</td><td>Custom — <code>com.microsoft.wdav.xml</code></td><td><code>com.microsoft.wdav</code></td></tr>
+            <tr><td>10</td><td>Network Protection (optional)</td><td>Included in Step 9 AV policy</td><td>—</td></tr>
+            <tr><td>11</td><td>Device Control (optional)</td><td>Custom — <code>DeviceControl.mobileconfig</code></td><td>—</td></tr>
+            <tr><td>12</td><td>MDE Application</td><td>macOS app — Microsoft Defender for Endpoint</td><td><code>com.microsoft.wdav</code></td></tr>
+            <tr><td>13</td><td>Onboarding Package</td><td>Custom — <code>WindowsDefenderATPOnboarding.xml</code></td><td><code>com.microsoft.wdav.atp</code></td></tr>
+            <tr><td>14</td><td>Verify deployment</td><td>Intune device status + <code>mdatp health</code></td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ── Step 1 ──────────────────────────────────────── -->
+      <h2>Step 1 — System Extensions Profile</h2>
+      <p>
+        This profile pre-approves MDE's two system extensions so macOS never prompts
+        the user. Use the <strong>Settings Catalog</strong> (not the legacy Extensions
+        template) as it maps directly to the correct MDM payload.
+      </p>
+      <ol class="steps">
+        <li>Intune admin centre → <strong>Devices → Manage Devices → Configuration → + Create → New Policy</strong></li>
+        <li>Platform: <strong>macOS</strong> · Profile type: <strong>Settings catalog</strong> → Create</li>
+        <li>Basics tab: name the profile (e.g. <em>macOS — MDE System Extensions</em>)</li>
+        <li>Configuration settings → <strong>+ Add settings</strong> → expand <em>System Configuration → System Extensions</em> → check <strong>Allowed System Extensions</strong></li>
+        <li>Close picker → <strong>+ Edit instance</strong> → add both entries below → Save</li>
+        <li>Assignments: assign to all macOS device groups → Create</li>
+      </ol>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Allowed System Extension (Bundle ID)</th><th>Team Identifier</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>com.microsoft.wdav.epsext</code></td><td><code>UBF8T346G9</code></td></tr>
+            <tr><td><code>com.microsoft.wdav.netext</code></td><td><code>UBF8T346G9</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ── Step 2 ──────────────────────────────────────── -->
+      <h2>Step 2 — Network Filter Profile</h2>
+      <p>
+        The network extension needs a <code>com.apple.webcontent-filter</code> payload to
+        authorise socket-level traffic inspection. This cannot be configured through the
+        Settings Catalog — it must be deployed as a <strong>Custom</strong> profile using
+        a signed <code>.mobileconfig</code> file.
+      </p>
+      <p>
+        Download the official file directly from Microsoft's GitHub repository:
+      </p>
+      <pre><code>curl -O https://raw.githubusercontent.com/microsoft/mdatp-xplat/master/macos/mobileconfig/profiles/netfilter.mobileconfig</code></pre>
+      <p>
+        Verify it is well-formed before uploading:
+      </p>
+      <pre><code>plutil -lint netfilter.mobileconfig
+# Expected output: netfilter.mobileconfig: OK</code></pre>
+
+      <div class="callout warning">
+        <div class="callout-icon">⚠️</div>
+        <div class="callout-body">
+          <div class="callout-title">Only one Network Filter profile is supported</div>
+          <p>macOS only permits a single <code>com.apple.webcontent-filter</code> payload to
+          be active at a time. Deploying multiple network filter profiles (from different
+          security products or duplicate Intune profiles) causes network connectivity
+          failures. If you have another product using a content filter, you must merge
+          the configurations into a single profile — do not deploy them separately.</p>
+        </div>
+      </div>
+
+      <p>The key payload content within <code>netfilter.mobileconfig</code> specifies:</p>
+      <pre><code>&lt;key&gt;FilterType&lt;/key&gt;              &lt;string&gt;Plugin&lt;/string&gt;
+&lt;key&gt;PluginBundleID&lt;/key&gt;          &lt;string&gt;com.microsoft.wdav&lt;/string&gt;
+&lt;key&gt;FilterSockets&lt;/key&gt;           &lt;true/&gt;
+&lt;key&gt;FilterDataProviderBundleIdentifier&lt;/key&gt;
+  &lt;string&gt;com.microsoft.wdav.netext&lt;/string&gt;
+&lt;key&gt;FilterDataProviderDesignatedRequirement&lt;/key&gt;
+  &lt;string&gt;identifier "com.microsoft.wdav.netext" and anchor apple generic
+  and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */
+  and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */
+  and certificate leaf[subject.OU] = UBF8T346G9&lt;/string&gt;</code></pre>
+
+      <p>Deploy as a Custom profile in Intune (Platform: macOS · Profile type: Templates → Custom). Upload the downloaded <code>netfilter.mobileconfig</code> as the Configuration profile file.</p>
+
+      <!-- ── Step 3 ──────────────────────────────────────── -->
+      <h2>Step 3 — Full Disk Access (PPPC) Profile</h2>
+      <p>
+        The Endpoint Security Extension (<code>com.microsoft.wdav.epsext</code>) requires
+        Full Disk Access (the <code>SystemPolicyAllFiles</code> TCC service) to scan all
+        files on the device, including those in protected folders. Without this, real-time
+        protection cannot inspect the full file system.
+      </p>
+      <p>Download the official profile:</p>
+      <pre><code>curl -O https://raw.githubusercontent.com/microsoft/mdatp-xplat/master/macos/mobileconfig/profiles/fulldisk.mobileconfig</code></pre>
+
+      <p>
+        The critical payload content grants Full Disk Access to the epsext with a
+        hardened code requirement that pins to Microsoft's signing certificate:
+      </p>
+      <pre><code>&lt;key&gt;Services&lt;/key&gt;
 &lt;dict&gt;
+  &lt;key&gt;SystemPolicyAllFiles&lt;/key&gt;
+  &lt;array&gt;
+    &lt;dict&gt;
+      &lt;key&gt;Identifier&lt;/key&gt;
+        &lt;string&gt;com.microsoft.wdav.epsext&lt;/string&gt;
+      &lt;key&gt;IdentifierType&lt;/key&gt;
+        &lt;string&gt;bundleID&lt;/string&gt;
+      &lt;key&gt;CodeRequirement&lt;/key&gt;
+        &lt;string&gt;identifier "com.microsoft.wdav.epsext"
+        and anchor apple generic
+        and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */
+        and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */
+        and certificate leaf[subject.OU] = UBF8T346G9&lt;/string&gt;
+      &lt;key&gt;StaticCode&lt;/key&gt;  &lt;integer&gt;0&lt;/integer&gt;
+      &lt;key&gt;Allowed&lt;/key&gt;     &lt;integer&gt;1&lt;/integer&gt;
+    &lt;/dict&gt;
+  &lt;/array&gt;
+&lt;/dict&gt;</code></pre>
+
+      <div class="callout info">
+        <div class="callout-icon">ℹ️</div>
+        <div class="callout-body">
+          <div class="callout-title">Full Disk Access granted via MDM is invisible in System Settings</div>
+          <p>When Full Disk Access is granted through an MDM configuration profile, it does
+          <em>not</em> appear in <strong>System Settings → Privacy &amp; Security → Full
+          Disk Access</strong>. This is expected behaviour — MDM-granted TCC permissions
+          are enforced at a lower level and are not shown in the user-facing UI. Do not
+          attempt to verify FDA by checking System Settings; use <code>mdatp health</code>
+          instead.</p>
+        </div>
+      </div>
+
+      <!-- ── The Combined sysext.xml ────────────────────── -->
+      <h3>Alternative: Combined Network Filter + Full Disk Access Profile</h3>
+      <p>
+        Microsoft's system extension policy documentation provides a single
+        <strong>combined custom profile</strong> (<code>sysext.xml</code>) that covers
+        both the network filter (Step 2) and the Full Disk Access PPPC (Step 3) in one
+        file. This is convenient for environments where minimising profile count matters:
+      </p>
+      <pre><code>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd"&gt;
+&lt;plist version="1"&gt;
+&lt;dict&gt;
+  &lt;key&gt;PayloadUUID&lt;/key&gt;         &lt;string&gt;7E53AC50-B88D-4132-99B6-29F7974EAA3C&lt;/string&gt;
+  &lt;key&gt;PayloadType&lt;/key&gt;         &lt;string&gt;Configuration&lt;/string&gt;
+  &lt;key&gt;PayloadOrganization&lt;/key&gt; &lt;string&gt;Microsoft Corporation&lt;/string&gt;
+  &lt;key&gt;PayloadIdentifier&lt;/key&gt;   &lt;string&gt;7E53AC50-B88D-4132-99B6-29F7974EAA3C&lt;/string&gt;
+  &lt;key&gt;PayloadDisplayName&lt;/key&gt;  &lt;string&gt;Microsoft Defender System Extensions&lt;/string&gt;
+  &lt;key&gt;PayloadVersion&lt;/key&gt;      &lt;integer&gt;1&lt;/integer&gt;
+  &lt;key&gt;PayloadEnabled&lt;/key&gt;      &lt;true/&gt;
+  &lt;key&gt;PayloadRemovalDisallowed&lt;/key&gt; &lt;true/&gt;
+  &lt;key&gt;PayloadScope&lt;/key&gt;        &lt;string&gt;System&lt;/string&gt;
+  &lt;key&gt;PayloadContent&lt;/key&gt;
+  &lt;array&gt;
+
+    &lt;!-- Payload 1: Network Filter (com.apple.webcontent-filter) --&gt;
+    &lt;dict&gt;
+      &lt;key&gt;PayloadUUID&lt;/key&gt;        &lt;string&gt;2BA070D9-2233-4827-AFC1-1F44C8C8E527&lt;/string&gt;
+      &lt;key&gt;PayloadType&lt;/key&gt;        &lt;string&gt;com.apple.webcontent-filter&lt;/string&gt;
+      &lt;key&gt;PayloadIdentifier&lt;/key&gt;  &lt;string&gt;CEBF7A71-D9A1-48BD-8CCF-BD9D18EC155A&lt;/string&gt;
+      &lt;key&gt;PayloadDisplayName&lt;/key&gt; &lt;string&gt;Approved Network Extension&lt;/string&gt;
+      &lt;key&gt;PayloadVersion&lt;/key&gt;     &lt;integer&gt;1&lt;/integer&gt;
+      &lt;key&gt;PayloadEnabled&lt;/key&gt;     &lt;true/&gt;
+      &lt;key&gt;FilterType&lt;/key&gt;         &lt;string&gt;Plugin&lt;/string&gt;
+      &lt;key&gt;UserDefinedName&lt;/key&gt;    &lt;string&gt;Microsoft Defender Network Extension&lt;/string&gt;
+      &lt;key&gt;PluginBundleID&lt;/key&gt;     &lt;string&gt;com.microsoft.wdav&lt;/string&gt;
+      &lt;key&gt;FilterSockets&lt;/key&gt;      &lt;true/&gt;
+      &lt;key&gt;FilterDataProviderBundleIdentifier&lt;/key&gt;
+        &lt;string&gt;com.microsoft.wdav.netext&lt;/string&gt;
+      &lt;key&gt;FilterDataProviderDesignatedRequirement&lt;/key&gt;
+        &lt;string&gt;identifier "com.microsoft.wdav.netext" and anchor apple generic
+        and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */
+        and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */
+        and certificate leaf[subject.OU] = UBF8T346G9&lt;/string&gt;
+    &lt;/dict&gt;
+
+    &lt;!-- Payload 2: Full Disk Access PPPC (com.apple.TCC.configuration-profile-policy) --&gt;
+    &lt;dict&gt;
+      &lt;key&gt;PayloadUUID&lt;/key&gt;        &lt;string&gt;56105E89-C7C8-4A95-AEE6-E11B8BEA0366&lt;/string&gt;
+      &lt;key&gt;PayloadType&lt;/key&gt;        &lt;string&gt;com.apple.TCC.configuration-profile-policy&lt;/string&gt;
+      &lt;key&gt;PayloadIdentifier&lt;/key&gt;  &lt;string&gt;56105E89-C7C8-4A95-AEE6-E11B8BEA0366&lt;/string&gt;
+      &lt;key&gt;PayloadDisplayName&lt;/key&gt; &lt;string&gt;Privacy Preferences Policy Control&lt;/string&gt;
+      &lt;key&gt;PayloadVersion&lt;/key&gt;     &lt;integer&gt;1&lt;/integer&gt;
+      &lt;key&gt;PayloadEnabled&lt;/key&gt;     &lt;true/&gt;
+      &lt;key&gt;Services&lt;/key&gt;
+      &lt;dict&gt;
+        &lt;key&gt;SystemPolicyAllFiles&lt;/key&gt;
+        &lt;array&gt;
+          &lt;dict&gt;
+            &lt;key&gt;Identifier&lt;/key&gt;     &lt;string&gt;com.microsoft.wdav.epsext&lt;/string&gt;
+            &lt;key&gt;IdentifierType&lt;/key&gt; &lt;string&gt;bundleID&lt;/string&gt;
+            &lt;key&gt;CodeRequirement&lt;/key&gt;
+              &lt;string&gt;identifier "com.microsoft.wdav.epsext" and anchor apple generic
+              and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */
+              and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */
+              and certificate leaf[subject.OU] = UBF8T346G9&lt;/string&gt;
+            &lt;key&gt;StaticCode&lt;/key&gt; &lt;integer&gt;0&lt;/integer&gt;
+            &lt;key&gt;Allowed&lt;/key&gt;    &lt;integer&gt;1&lt;/integer&gt;
+          &lt;/dict&gt;
+        &lt;/array&gt;
+      &lt;/dict&gt;
+    &lt;/dict&gt;
+
+  &lt;/array&gt;
+&lt;/dict&gt;
+&lt;/plist&gt;</code></pre>
+
+      <p>Verify the file before uploading to Intune:</p>
+      <pre><code>plutil -lint sysext.xml
+# Expected: sysext.xml: OK</code></pre>
+
+      <!-- ── Step 4 ──────────────────────────────────────── -->
+      <h2>Step 4 — Background Services Profile</h2>
+      <p>
+        macOS Ventura (13) introduced a new privacy control requiring explicit consent
+        for apps to run background daemon processes. Without this profile, MDE's daemon
+        cannot run in the background after a reboot — breaking real-time protection until
+        the user manually approves it.
+      </p>
+      <pre><code>curl -O https://raw.githubusercontent.com/microsoft/mdatp-xplat/master/macos/mobileconfig/profiles/background_services.mobileconfig</code></pre>
+      <p>Deploy as a Custom profile in Intune. This profile is required for macOS 13 and later. It is harmless on earlier versions.</p>
+
+      <!-- ── Step 5 ──────────────────────────────────────── -->
+      <h2>Step 5 — Notifications Profile</h2>
+      <p>
+        This profile allows MDE and Microsoft AutoUpdate (MAU) to display system
+        notifications — threat alerts, update prompts, and scan results. Without it,
+        notifications are silently blocked.
+      </p>
+      <p>
+        The profile targets bundle ID <code>com.microsoft.wdav.tray</code> and
+        can be adjusted to suppress end-user notifications by changing
+        <code>ShowInNotificationCenter</code> to <code>false</code> if a silent
+        deployment is preferred.
+      </p>
+      <pre><code>curl -O https://raw.githubusercontent.com/microsoft/mdatp-xplat/master/macos/mobileconfig/profiles/notif.mobileconfig</code></pre>
+      <p>Deploy as a Custom profile in Intune.</p>
+
+      <!-- ── Step 6 ──────────────────────────────────────── -->
+      <h2>Step 6 — Accessibility Settings Profile</h2>
+      <p>
+        Required for macOS High Sierra (10.13.6) and newer. This profile grants
+        Accessibility access to the MDE DLP daemon (<code>com.microsoft.dlp.daemon</code>),
+        enabling the Data Loss Prevention component to function.
+      </p>
+      <pre><code>curl -O https://raw.githubusercontent.com/microsoft/mdatp-xplat/master/macos/mobileconfig/profiles/accessibility.mobileconfig</code></pre>
+      <p>Deploy as a Custom profile in Intune.</p>
+
+      <!-- ── Step 7 ──────────────────────────────────────── -->
+      <h2>Step 7 — Bluetooth Permissions Profile</h2>
+      <p>
+        macOS Sonoma (14) introduced a requirement for explicit consent before apps
+        can access Bluetooth. MDE requires Bluetooth access when Device Control policies
+        include Bluetooth device management rules. The profile targets
+        <code>com.microsoft.dlp.agent</code>.
+      </p>
+      <pre><code>curl -O https://raw.githubusercontent.com/microsoft/mdatp-xplat/master/macos/mobileconfig/profiles/bluetooth.mobileconfig</code></pre>
+
+      <div class="callout info">
+        <div class="callout-icon">ℹ️</div>
+        <div class="callout-body">
+          <div class="callout-title">Bluetooth granted via MDM is invisible in System Settings</div>
+          <p>Like Full Disk Access, Bluetooth permissions granted through an MDM profile
+          are not reflected in <strong>System Settings → Privacy &amp; Security → Bluetooth</strong>.
+          This is expected. Verify via <code>mdatp health</code> and the Defender portal
+          device page rather than the System Settings UI.</p>
+        </div>
+      </div>
+
+      <!-- ── Step 8 ──────────────────────────────────────── -->
+      <h2>Step 8 — Microsoft AutoUpdate (MAU) Profile</h2>
+      <p>
+        Microsoft AutoUpdate manages updates for all Microsoft apps on macOS, including
+        MDE. This profile configures which update channel MDE tracks and ensures updates
+        are delivered automatically without user intervention.
+      </p>
+      <p>Available channels:</p>
+      <ul>
+        <li><strong>Beta</strong> (Insiders-Fast) — latest features, less tested; for a small pilot group</li>
+        <li><strong>Current Channel (Preview)</strong> (Insiders-Slow) — pre-release with more stability testing</li>
+        <li><strong>Current Channel (Production)</strong> — recommended for enterprise; fully validated releases</li>
+      </ul>
+      <pre><code>curl -O https://raw.githubusercontent.com/microsoft/mdatp-xplat/master/macos/settings/microsoft_auto_update/com.microsoft.autoupdate2.mobileconfig</code></pre>
+      <p>
+        The downloaded profile defaults to Current Channel (Production).
+        Deploy as a Custom profile in Intune (custom configuration profile name:
+        <code>com.microsoft.autoupdate2</code>).
+      </p>
+
+      <!-- ── Step 9 ──────────────────────────────────────── -->
+      <h2>Step 9 — MDE Configuration Settings</h2>
+      <p>
+        This profile configures MDE's operational behaviour — antivirus engine settings,
+        cloud protection, network protection enforcement level, and more. The custom
+        configuration profile name <strong>must</strong> be exactly
+        <code>com.microsoft.wdav</code>; if it differs, the preferences are silently ignored.
+      </p>
+      <p>
+        You can set policies either through the <strong>Microsoft Defender portal</strong>
+        (Settings → Endpoints → Configuration Management → Security Settings) or through
+        an <strong>Intune Custom profile</strong> (using a
+        <code>com.microsoft.wdav.xml</code> plist). Use one method only — do not configure
+        both simultaneously.
+      </p>
+
+      <h3>Recommended Intune Profile (via Custom plist)</h3>
+      <pre><code>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd"&gt;
+&lt;plist version="1"&gt;
+&lt;dict&gt;
+  &lt;!-- Antivirus engine --&gt;
   &lt;key&gt;antivirusEngine&lt;/key&gt;
   &lt;dict&gt;
-    &lt;key&gt;enableRealTimeProtection&lt;/key&gt;  &lt;true/&gt;
-    &lt;key&gt;passiveMode&lt;/key&gt;              &lt;false/&gt;
+    &lt;key&gt;enableRealTimeProtection&lt;/key&gt; &lt;true/&gt;
+    &lt;key&gt;passiveMode&lt;/key&gt;             &lt;false/&gt;  &lt;!-- set true if running alongside another AV --&gt;
     &lt;key&gt;scanAfterDefinitionUpdate&lt;/key&gt; &lt;true/&gt;
-    &lt;key&gt;scanArchives&lt;/key&gt;             &lt;true/&gt;
+    &lt;key&gt;scanArchives&lt;/key&gt;            &lt;true/&gt;
     &lt;key&gt;maximumOnDemandScanDelay&lt;/key&gt; &lt;integer&gt;10&lt;/integer&gt;
+    &lt;key&gt;enableFileHashComputation&lt;/key&gt; &lt;true/&gt;
   &lt;/dict&gt;
+  &lt;!-- Cloud-delivered protection --&gt;
   &lt;key&gt;cloudService&lt;/key&gt;
   &lt;dict&gt;
-    &lt;key&gt;enabled&lt;/key&gt;                  &lt;true/&gt;
-    &lt;key&gt;automaticSampleSubmission&lt;/key&gt; &lt;true/&gt;
+    &lt;key&gt;enabled&lt;/key&gt;                         &lt;true/&gt;
+    &lt;key&gt;automaticSampleSubmission&lt;/key&gt;        &lt;true/&gt;
     &lt;key&gt;automaticDefinitionUpdateEnabled&lt;/key&gt; &lt;true/&gt;
+    &lt;key&gt;cloudBlockLevel&lt;/key&gt;                 &lt;string&gt;normal&lt;/string&gt;
   &lt;/dict&gt;
+  &lt;!-- Network protection (set to "block" for enforcement, "audit" for monitoring only) --&gt;
   &lt;key&gt;networkProtection&lt;/key&gt;
   &lt;dict&gt;
-    &lt;key&gt;enforcementLevel&lt;/key&gt;         &lt;string&gt;block&lt;/string&gt;
+    &lt;key&gt;enforcementLevel&lt;/key&gt; &lt;string&gt;block&lt;/string&gt;
+  &lt;/dict&gt;
+  &lt;!-- EDR --&gt;
+  &lt;key&gt;edr&lt;/key&gt;
+  &lt;dict&gt;
+    &lt;key&gt;tags&lt;/key&gt;
+    &lt;array&gt;
+      &lt;dict&gt;
+        &lt;key&gt;key&lt;/key&gt;   &lt;string&gt;GROUP&lt;/string&gt;
+        &lt;key&gt;value&lt;/key&gt; &lt;string&gt;MacFleet-Production&lt;/string&gt;
+      &lt;/dict&gt;
+    &lt;/array&gt;
+  &lt;/dict&gt;
+  &lt;!-- User interface --&gt;
+  &lt;key&gt;userInterface&lt;/key&gt;
+  &lt;dict&gt;
+    &lt;key&gt;hideStatusMenuIcon&lt;/key&gt; &lt;false/&gt;
   &lt;/dict&gt;
 &lt;/dict&gt;
 &lt;/plist&gt;</code></pre>
 
-      <h3>Exclusions</h3>
+      <div class="callout tip">
+        <div class="callout-icon">💡</div>
+        <div class="callout-body">
+          <div class="callout-title">Running alongside another AV? Use passive mode.</div>
+          <p>If MDE is deployed alongside a third-party antivirus product (for example,
+          during a migration), set <code>passiveMode</code> to <code>true</code>. In passive
+          mode, MDE's real-time protection is disabled but EDR telemetry and vulnerability
+          management continue to function. This prevents the file-system access conflicts
+          and performance problems that arise from two active AV engines running simultaneously.</p>
+        </div>
+      </div>
+
+      <!-- ── Step 10 / 11 ───────────────────────────────── -->
+      <h2>Steps 10–11 — Network Protection and Device Control (Optional)</h2>
       <p>
-        Exclusions tell MDE to skip scanning specific files, folders, or processes.
-        Exclusions are necessary for some developer tools, build systems, or line-of-business
-        applications that generate false positives or whose scanning causes performance issues.
-        However, exclusions also create blind spots — exclude only what is genuinely needed,
-        and document the justification for each.
+        <strong>Network Protection</strong> settings are included in the AV policy created
+        in Step 9 — no separate profile is needed. Set <code>enforcementLevel</code> to
+        <code>audit</code> first to verify no legitimate traffic is blocked before switching
+        to <code>block</code>.
       </p>
-      <pre><code># Add a path exclusion via the mdatp CLI
+      <p>
+        <strong>Device Control</strong> (USB device restrictions, removable media policies)
+        requires a separate <code>DeviceControl.mobileconfig</code> custom profile. See
+        <a href="https://learn.microsoft.com/en-us/defender-endpoint/mac-device-control-overview" target="_blank" rel="noopener">Device Control for macOS</a>
+        in the Microsoft documentation for policy schema details.
+      </p>
+
+      <!-- ── Step 12 ────────────────────────────────────── -->
+      <h2>Step 12 — Deploy the MDE Application</h2>
+      <p>
+        With all configuration profiles in place, deploy the MDE app itself. Intune
+        provides a first-party macOS app type for MDE:
+      </p>
+      <ol class="steps">
+        <li>Intune admin centre → <strong>Apps → macOS → + Create</strong></li>
+        <li>App type: <strong>Microsoft Defender for Endpoint (macOS)</strong> → Select</li>
+        <li>Keep default App information values → Next</li>
+        <li>Assignments: assign as <strong>Required</strong> to your target macOS device group → Next → Create</li>
+      </ol>
+      <p>
+        Intune downloads and installs the latest stable MDE release from Microsoft's
+        content delivery network. Subsequent updates are managed by Microsoft AutoUpdate
+        (MAU) using the channel configured in Step 8.
+      </p>
+
+      <!-- ── Step 13 ────────────────────────────────────── -->
+      <h2>Step 13 — Onboarding Package</h2>
+      <p>
+        The onboarding package contains the licence and organisation binding information
+        that links a device to your specific Microsoft 365 Defender tenant. Without it,
+        MDE installs but does not appear in your Defender portal.
+      </p>
+      <ol class="steps">
+        <li>
+          In the <a href="https://security.microsoft.com" target="_blank" rel="noopener">Microsoft 365 Defender portal</a>:
+          <strong>Settings → Endpoints → Device management → Onboarding</strong>
+        </li>
+        <li>Select operating system: <strong>macOS</strong></li>
+        <li>Deployment method: <strong>Mobile Device Management / Microsoft Intune</strong></li>
+        <li>Click <strong>Download onboarding package</strong> and save the zip file</li>
+        <li>Extract the zip — it contains both <code>intune/</code> and <code>jamf/</code> directories:
+          <pre><code>unzip GatewayWindowsDefenderATPOnboardingPackage.zip
+# Extracts:
+#   intune/WindowsDefenderATPOnboarding.xml  ← use this one
+#   jamf/WindowsDefenderATPOnboarding.plist</code></pre>
+        </li>
+        <li>In Intune: create a <strong>Custom</strong> macOS profile, upload <code>intune/WindowsDefenderATPOnboarding.xml</code>. The custom configuration profile name must be <code>com.microsoft.wdav.atp</code>.</li>
+        <li>Assign to your macOS device group → Create</li>
+      </ol>
+
+      <div class="callout warning">
+        <div class="callout-icon">⚠️</div>
+        <div class="callout-body">
+          <div class="callout-title">Onboarding packages expire — regenerate periodically</div>
+          <p>Onboarding packages are time-limited. If devices stop appearing in the Defender
+          portal, the onboarding package may have expired. Download a fresh package from the
+          Defender portal and redeploy the Intune profile. The existing profile can be
+          updated in-place — enrolled devices will receive the updated package on their
+          next Intune sync.</p>
+        </div>
+      </div>
+
+      <!-- ── Step 14: Verify ────────────────────────────── -->
+      <h2>Step 14 — Verifying the Deployment</h2>
+
+      <h3>On the Device</h3>
+      <p>Confirm all profiles are installed:</p>
+      <pre><code># List all installed configuration profiles
+profiles list -type configuration
+
+# Expected profiles (among others):
+#   accessibility.mobileconfig
+#   background_services.mobileconfig
+#   bluetooth.mobileconfig
+#   com.microsoft.autoupdate2.mobileconfig
+#   fulldisk.mobileconfig  (or sysext.xml)
+#   netfilter.mobileconfig (or sysext.xml)
+#   notif.mobileconfig
+#   MDE System Extensions profile
+#   WindowsDefenderATPOnboarding.xml</code></pre>
+
+      <p>Check MDE health — every field should show the expected healthy state:</p>
+      <pre><code>mdatp health
+
+# Key fields to verify:
+mdatp health --field healthy
+# → true
+
+mdatp health --field real_time_protection_enabled
+# → true
+
+mdatp health --field real_time_protection_subsystem
+# → endpoint_security_extension   (confirms ESF / system ext, not legacy KEXT)
+
+mdatp health --field definitions_up_to_date
+# → true
+
+mdatp health --field cloud_enabled
+# → true
+
+mdatp health --field org_id
+# → your tenant's organisation ID (confirms onboarding succeeded)</code></pre>
+
+      <p>Confirm the system extensions are loaded:</p>
+      <pre><code>systemextensionsctl list | grep microsoft
+# Should show both extensions as [activated enabled]:
+#  UBF8T346G9  com.microsoft.wdav.epsext    [activated enabled]
+#  UBF8T346G9  com.microsoft.wdav.netext    [activated enabled]</code></pre>
+
+      <h3>In the Defender Portal</h3>
+      <ol>
+        <li>Navigate to <strong>Assets → Devices</strong> in the <a href="https://security.microsoft.com" target="_blank" rel="noopener">Microsoft 365 Defender portal</a></li>
+        <li>The device should appear within minutes of successful onboarding</li>
+        <li>Sensor health status should show <strong>Active</strong></li>
+        <li>OS platform should show <strong>macOS</strong> with the correct version</li>
+      </ol>
+
+      <!-- ── Exclusions ─────────────────────────────────── -->
+      <h2>Managing Exclusions</h2>
+      <p>
+        Exclusions instruct MDE to skip scanning specific paths, file extensions, or
+        processes. They are sometimes necessary for developer tooling, build systems, or
+        line-of-business applications that cause false positives or significant performance
+        overhead. However, every exclusion creates a blind spot — maintain a documented
+        justification for each one and review them periodically.
+      </p>
+      <pre><code># Add a folder path exclusion
 mdatp exclusion folder add --path /path/to/exclude
 
+# Add a file extension exclusion
+mdatp exclusion extension add --name .log
+
 # Add a process exclusion
-mdatp exclusion process add --name the_process
+mdatp exclusion process add --name build_tool
 
-# List current exclusions
-mdatp exclusion list</code></pre>
-
-      <!-- ── The mdatp CLI ──────────────────────────────── -->
-      <h2>The <code>mdatp</code> Command-Line Interface</h2>
-      <p>
-        MDE ships a CLI tool — <code>mdatp</code> — that allows administrators and users
-        to interact with the product from Terminal. The CLI is essential for:
-      </p>
-      <ul>
-        <li>Troubleshooting issues without the GUI</li>
-        <li>Scripting health checks and reporting</li>
-        <li>Running on-demand scans</li>
-        <li>Investigating threat detections</li>
-      </ul>
-
-      <h3>Common Commands</h3>
-      <pre><code># Overall health status
-mdatp health
-
-# Check specific health fields
-mdatp health --field real_time_protection_enabled
-mdatp health --field definitions_updated
-mdatp health --field cloud_enabled
-
-# Definition/signature version
-mdatp health --field definitions_version
-
-# Run a quick scan
-mdatp scan quick
-
-# Run a full scan
-mdatp scan full
-
-# Run a custom path scan
-mdatp scan custom --path /Users/username/Downloads
-
-# List detected threats
-mdatp threat list
-
-# Threat history
-mdatp threat history
-
-# View current exclusions
+# List all active exclusions
 mdatp exclusion list
 
-# Check MDE version
-mdatp version</code></pre>
+# Remove an exclusion
+mdatp exclusion folder remove --path /path/to/exclude</code></pre>
+
+      <p>
+        Exclusions can also be deployed centrally via the <code>com.microsoft.wdav</code>
+        preferences profile (Step 9), inside the <code>antivirusEngine</code> section:
+      </p>
+      <pre><code>&lt;key&gt;exclusions&lt;/key&gt;
+&lt;array&gt;
+  &lt;dict&gt;
+    &lt;key&gt;$type&lt;/key&gt;  &lt;string&gt;excludedPath&lt;/string&gt;
+    &lt;key&gt;isDirectory&lt;/key&gt; &lt;true/&gt;
+    &lt;key&gt;path&lt;/key&gt;    &lt;string&gt;/Users/Shared/BuildCache&lt;/string&gt;
+  &lt;/dict&gt;
+  &lt;dict&gt;
+    &lt;key&gt;$type&lt;/key&gt;   &lt;string&gt;excludedProcess&lt;/string&gt;
+    &lt;key&gt;name&lt;/key&gt;    &lt;string&gt;xcodebuild&lt;/string&gt;
+  &lt;/dict&gt;
+&lt;/array&gt;</code></pre>
+
+      <!-- ── mdatp CLI ──────────────────────────────────── -->
+      <h2>The <code>mdatp</code> Command-Line Interface</h2>
+      <p>
+        The <code>mdatp</code> CLI is the primary tool for local administration, health
+        checking, and first-line troubleshooting of MDE on macOS.
+      </p>
+      <pre><code># ── Health and status ──────────────────────────────────────────────
+mdatp health                                    # Full health summary
+mdatp health --field healthy                    # Single-field check
+mdatp health --field real_time_protection_enabled
+mdatp health --field real_time_protection_subsystem
+mdatp health --field definitions_version
+mdatp health --field definitions_up_to_date
+mdatp health --field cloud_enabled
+mdatp health --field org_id
+mdatp version                                   # MDE product version
+
+# ── Scanning ───────────────────────────────────────────────────────
+mdatp scan quick                                # Quick scan (high-risk areas)
+mdatp scan full                                 # Full system scan
+mdatp scan custom --path ~/Downloads            # Scan a specific path
+
+# ── Threats ────────────────────────────────────────────────────────
+mdatp threat list                               # Active threats
+mdatp threat history                            # All past detections
+
+# ── Exclusions ─────────────────────────────────────────────────────
+mdatp exclusion list
+mdatp exclusion folder add --path /some/path
+mdatp exclusion process add --name procname
+
+# ── Definitions ────────────────────────────────────────────────────
+mdatp definitions update                        # Force definition update
+
+# ── Network protection ─────────────────────────────────────────────
+mdatp network-protection status
+mdatp network-protection audit                  # Switch to audit mode
+mdatp network-protection enable                 # Switch to block mode
+
+# ── Diagnostics ────────────────────────────────────────────────────
+mdatp diagnostic create                         # Bundle logs for support
+mdatp diagnostic log level set --level debug    # Enable debug logging</code></pre>
 
       <div class="callout tip">
         <div class="callout-icon">💡</div>
         <div class="callout-body">
-          <div class="callout-title">Verify health before investigating alerts</div>
-          <p>Before spending time investigating a suspected detection on a Mac, always run
-          <code>mdatp health</code> first. If real-time protection is disabled, definitions
-          are stale, or the sensor is not reporting to the portal, the investigation
-          context is incomplete. Restore health first, then assess.</p>
+          <div class="callout-title">Always run <code>mdatp health</code> before investigating an alert</div>
+          <p>If the sensor is inactive, definitions are stale, or real-time protection
+          is disabled, alert data may be incomplete or missing. Confirm the sensor is
+          fully healthy first — only then can you trust that the absence of additional
+          alerts means the threat was contained, rather than that telemetry was lost.</p>
         </div>
       </div>
 
-      <!-- ── EDR Capabilities ───────────────────────────── -->
+      <!-- ── EDR ───────────────────────────────────────── -->
       <h2>Endpoint Detection and Response (EDR)</h2>
       <p>
-        EDR is the component of MDE that continuously collects behavioural telemetry from
-        the device and sends it to the Microsoft 365 Defender portal for analysis. Unlike
-        traditional antivirus (which looks for known malware signatures), EDR captures a
-        rich stream of events — process creation, file modifications, network connections,
-        registry changes (on Windows), and more — and uses machine learning and Microsoft's
-        threat intelligence to identify suspicious patterns.
+        The EDR sensor in MDE collects a continuous stream of behavioural telemetry via
+        the Endpoint Security Framework and uploads it to Microsoft's backend for analysis.
+        Unlike antivirus (signature-based, reactive), EDR is behavioural and retrospective
+        — it can detect attack patterns that have no known signature, and can reconstruct
+        what happened on a device days after the fact.
       </p>
 
       <h3>What EDR Collects on macOS</h3>
       <ul>
-        <li>Process creation events (with command-line arguments)</li>
-        <li>File creation, modification, and deletion events</li>
-        <li>Network connection events (outbound connections, DNS lookups)</li>
+        <li>Process creation, execution, and termination (with full command-line arguments)</li>
+        <li>File creation, modification, rename, and deletion</li>
+        <li>Network connections — source, destination, port, protocol</li>
+        <li>DNS lookups</li>
         <li>User logon and logoff events</li>
-        <li>Library loading events</li>
-        <li>Script execution events (bash, Python, etc.)</li>
-        <li>Scheduled task (launchd) creation and modification</li>
+        <li>Dynamic library loading events</li>
+        <li>Script execution (bash, zsh, Python, osascript, etc.)</li>
+        <li>LaunchAgent and LaunchDaemon creation and modification</li>
+        <li>Scheduled task (cron, at) creation</li>
       </ul>
 
-      <h3>Incidents and Alerts in the Defender Portal</h3>
-      <p>
-        When the EDR engine or AV component detects something suspicious, it creates an
-        <strong>Alert</strong> in the Microsoft 365 Defender portal. Related alerts are
-        correlated into <strong>Incidents</strong> — giving security teams a unified view
-        of a potential attack chain rather than individual, disconnected alerts.
-      </p>
-      <p>
-        From the Defender portal you can:
-      </p>
+      <h3>Responding from the Defender Portal</h3>
+      <p>From <a href="https://security.microsoft.com" target="_blank" rel="noopener">security.microsoft.com</a> → Assets → Devices → the specific Mac:</p>
       <ul>
-        <li>View the full process tree for an alert — see what spawned what, with exact commands</li>
-        <li>Browse the device timeline — a chronological record of all events on the device</li>
-        <li>Run a live response session — execute commands on the remote Mac for investigation</li>
-        <li>Isolate the device — cut its network access while keeping it reporting to Defender</li>
-        <li>Collect an investigation package — system information, logs, and artefacts in a zip</li>
+        <li><strong>Device timeline</strong> — full chronological event record for the past 30 days</li>
+        <li><strong>Alerts</strong> — all active and resolved alerts with process trees and attack chains</li>
+        <li><strong>Isolate device</strong> — sever all network access except the MDE channel</li>
+        <li><strong>Collect investigation package</strong> — system info, running processes, network connections, and logs bundled as a downloadable zip</li>
+        <li><strong>Run antivirus scan</strong> — trigger a remote full or quick scan</li>
+        <li><strong>Live response</strong> — interactive shell session for real-time investigation (requires the Live Response capability to be enabled in Settings → Endpoints)</li>
       </ul>
 
       <!-- ── TVM ───────────────────────────────────────── -->
       <h2>Threat and Vulnerability Management (TVM)</h2>
       <p>
-        TVM provides a continuous inventory of known software vulnerabilities on each managed
-        Mac. It compares installed application versions against Microsoft's vulnerability
-        database (sourced from CVE data, vendor advisories, and Microsoft research) and
-        calculates a <strong>Microsoft Secure Score for Devices</strong> — a risk metric
-        for the fleet.
-      </p>
-      <p>
-        Key TVM capabilities:
+        TVM provides a continuously updated inventory of software vulnerabilities across
+        the entire managed Mac fleet. MDE queries installed application versions and
+        compares them against Microsoft's vulnerability database (drawing on CVE data,
+        vendor advisories, and first-party research) to produce a risk-scored view of
+        the fleet's exposure.
       </p>
       <ul>
-        <li><strong>Security recommendations</strong> — prioritised list of remediations ordered by impact and ease</li>
-        <li><strong>Software inventory</strong> — every installed application on every managed device, with version and CVE data</li>
-        <li><strong>Weaknesses</strong> — all known CVEs affecting software in your environment</li>
-        <li><strong>Remediation activities</strong> — can be sent directly to Intune as a remediation task</li>
+        <li><strong>Security recommendations</strong> — prioritised remediation list (patch this app on N devices; this update eliminates the most critical exposure)</li>
+        <li><strong>Software inventory</strong> — every installed application on every device, with version and known CVEs</li>
+        <li><strong>Weaknesses</strong> — full CVE list affecting software present in your environment</li>
+        <li><strong>Remediation activities</strong> — can be sent directly to Intune as remediation tasks, closing the loop between vulnerability discovery and patch deployment</li>
+        <li><strong>Microsoft Secure Score for Devices</strong> — a single fleet-level risk metric, trended over time</li>
       </ul>
 
-      <!-- ── Summary ────────────────────────────────────── -->
-      <h2>Putting MDE and Intune Together</h2>
+      <!-- ── Integration ────────────────────────────────── -->
+      <h2>MDE + Intune Integration</h2>
       <p>
-        MDE and Intune are designed to complement each other in a Microsoft-centric
-        environment. Intune provides the management channel: configuration profiles,
-        compliance policies, and app deployment. MDE provides the security telemetry:
-        real-time protection, EDR alerting, and vulnerability intelligence.
+        The integration between MDE and Intune creates a closed-loop enforcement model:
       </p>
+      <ol>
+        <li>MDE detects an active threat on a Mac and reports it to the Defender portal with a device risk level of <em>High</em></li>
+        <li>The Intune compliance policy includes a rule: <em>Device Threat Level must be at or below Medium</em></li>
+        <li>The device is immediately marked <strong>Non-Compliant</strong> in Intune</li>
+        <li>Conditional Access evaluates the non-compliant status and blocks the user's access to Microsoft 365 apps</li>
+        <li>The user is notified via the Company Portal that their device is blocked pending threat resolution</li>
+        <li>Once MDE remediates the threat and the risk level drops, compliance is restored automatically, and access is reinstated</li>
+      </ol>
       <p>
-        The integration between the two means that a device's MDE risk level can feed
-        into Intune compliance — if MDE detects an active threat, the device is marked
-        non-compliant, which Conditional Access uses to block corporate resource access
-        until the threat is resolved. This creates an automated security enforcement
-        loop that does not require manual IT intervention for routine threat containment.
-      </p>
-      <p>
-        Chapter 7 covers how all of this comes together across the full device lifecycle:
-        from procurement and zero-touch enrollment through to secure offboarding.
+        To enable this integration: Intune admin centre →
+        <strong>Endpoint security → Microsoft Defender for Endpoint → Open the Microsoft Defender for Endpoint settings page</strong>.
+        Toggle <strong>Connect macOS devices</strong> to <strong>On</strong>.
       </p>
 
       <div id="chapterNav"></div>
